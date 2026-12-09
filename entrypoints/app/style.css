@@ -10,8 +10,13 @@ main {
 .badge {
   padding: 0.1rem 0.5rem;
   border-radius: 0.25rem;
-  background: #1d6f42;
   color: #fff;
+}
+.badge.sandbox {
+  background: #1d6f42;
+}
+.badge.developer {
+  background: #0b5cab;
 }
 .badge.production {
   background: #b3261e;

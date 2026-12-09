@@ -1,9 +1,16 @@
 import { type Connection, request } from "./http";
 
+export type OrgKind = "production" | "sandbox" | "developer";
+
 export interface Org {
   name: string;
-  isSandbox: boolean;
-  isDeveloperEdition: boolean;
+  kind: OrgKind;
+}
+
+/** Anything that is neither a sandbox nor Developer Edition counts as production. */
+export function orgKind(isSandbox: boolean, organizationType: string): OrgKind {
+  if (isSandbox) return "sandbox";
+  return organizationType === "Developer Edition" ? "developer" : "production";
 }
 
 /** Path prefix of the newest REST API version the org supports. */
@@ -18,9 +25,5 @@ export async function getOrg(connection: Connection, apiPath: string): Promise<O
   const soql = "SELECT Name, IsSandbox, OrganizationType FROM Organization";
   const response = await request(connection, `${apiPath}/query?q=${encodeURIComponent(soql)}`);
   const [record] = (await response.json()).records;
-  return {
-    name: record.Name,
-    isSandbox: record.IsSandbox,
-    isDeveloperEdition: record.OrganizationType === "Developer Edition",
-  };
+  return { name: record.Name, kind: orgKind(record.IsSandbox, record.OrganizationType) };
 }

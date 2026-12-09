@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isApiHost } from "../../src/connection/host";
+import { OrgHeader } from "../../src/connection/OrgHeader";
 import { getSessionId } from "../../src/connection/session";
 import { runJob } from "../../src/load/run";
 import type { Connection } from "../../src/salesforce/http";
@@ -41,16 +42,11 @@ function OrgPage({ connection }: { connection: Connection }) {
       {error && <p className="error">{error}</p>}
       {org ? (
         <>
-          <p>
-            <span className={org.isSandbox ? "badge" : "badge production"}>
-              {org.isSandbox ? "Sandbox" : "Production"}
-            </span>{" "}
-            <strong>{org.name}</strong> ({connection.host})
-          </p>
+          <OrgHeader org={org} host={connection.host} />
           <TestInsert
             connection={connection}
             apiPath={org.apiPath}
-            allowed={org.isSandbox || org.isDeveloperEdition}
+            allowed={org.kind !== "production"}
           />
         </>
       ) : (

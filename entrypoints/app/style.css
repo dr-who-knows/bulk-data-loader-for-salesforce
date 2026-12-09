@@ -1,9 +1,12 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  --line: light-dark(#d0d4da, #444a54);
+  --error: light-dark(#b3261e, #ff8a80);
+  --warning: light-dark(#8a5300, #ffc46b);
 }
 main {
-  max-width: 48rem;
+  max-width: 60rem;
   margin: 2rem auto;
   padding: 0 1rem;
 }
@@ -21,13 +24,70 @@ main {
 .badge.production {
   background: #b3261e;
 }
-.error {
-  color: #b3261e;
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
 }
-pre {
-  overflow-x: auto;
+label {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 24rem;
+  margin-bottom: 1rem;
 }
+label.check {
+  display: flex;
+  max-width: none;
+}
+input,
+select,
 button {
   font: inherit;
+}
+input:not([type]),
+select {
+  padding: 0.3rem;
+}
+input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+button {
   padding: 0.4rem 1rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+td input {
+  width: 100%;
+}
+.sample {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scroll {
+  overflow-x: auto;
+}
+.hint {
+  opacity: 0.75;
+}
+.error {
+  color: var(--error);
+}
+.warning {
+  color: var(--warning);
 }

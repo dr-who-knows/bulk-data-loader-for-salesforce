@@ -3,8 +3,8 @@
 An open-source Chrome extension that loads CSV data into Salesforce with Bulk API 2.0,
 using the login you already have in your browser.
 
-**Status:** early development. It currently connects to an org and can insert three test
-accounts into a sandbox or Developer Edition org.
+**Status:** early development. Insert, update and upsert from a CSV file work. Delete,
+export and job history are not built yet.
 
 ## Build and install
 

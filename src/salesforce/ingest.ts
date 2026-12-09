@@ -10,6 +10,13 @@ export interface Job {
   errorMessage?: string;
 }
 
+export interface JobSpec {
+  object: string;
+  operation: Operation;
+  /** For upsert: the field that identifies existing records. */
+  externalIdFieldName?: string;
+}
+
 export type ResultKind = "successfulResults" | "failedResults" | "unprocessedrecords";
 
 /** Bulk API 2.0 ingest endpoints. */
@@ -25,15 +32,14 @@ export function ingestApi(connection: Connection, apiPath: string) {
   };
 
   return {
-    createJob: (object: string, operation: Operation) =>
+    createJob: (spec: JobSpec) =>
       sendJson("POST", base, {
-        object,
-        operation,
+        ...spec,
         contentType: "CSV",
         columnDelimiter: "COMMA",
         lineEnding: "LF",
       }),
-    uploadData: async (jobId: string, csv: string | Blob): Promise<void> => {
+    uploadData: async (jobId: string, csv: Blob): Promise<void> => {
       await request(connection, `${base}/${jobId}/batches`, {
         method: "PUT",
         headers: { "Content-Type": "text/csv" },
@@ -45,8 +51,9 @@ export function ingestApi(connection: Connection, apiPath: string) {
     abortJob: (jobId: string) => sendJson("PATCH", `${base}/${jobId}`, { state: "Aborted" }),
     getJob: async (jobId: string): Promise<Job> =>
       (await request(connection, `${base}/${jobId}`)).json(),
-    getResults: async (jobId: string, kind: ResultKind): Promise<string> =>
-      (await request(connection, `${base}/${jobId}/${kind}`)).text(),
+    /** A CSV response, left unread so that large files can be streamed. */
+    getResults: (jobId: string, kind: ResultKind): Promise<Response> =>
+      request(connection, `${base}/${jobId}/${kind}`),
   };
 }
 

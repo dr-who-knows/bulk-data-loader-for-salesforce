@@ -1,0 +1,24 @@
+import { defineConfig } from "wxt";
+
+// Production only: the dev server needs to load code from localhost.
+const csp = [
+  "default-src 'self'",
+  "connect-src https://*.salesforce.com",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
+export default defineConfig({
+  modules: ["@wxt-dev/module-react"],
+  manifest: ({ mode }) => ({
+    name: "Pelican Data Loader for Salesforce",
+    short_name: "Pelican",
+    description: "Load CSV data into Salesforce with Bulk API 2.0, using your browser login.",
+    permissions: ["cookies", "activeTab"],
+    host_permissions: ["https://*.salesforce.com/*"],
+    incognito: "split",
+    action: { default_title: "Open Pelican Data Loader" },
+    ...(mode === "production" && { content_security_policy: { extension_pages: csp } }),
+  }),
+});

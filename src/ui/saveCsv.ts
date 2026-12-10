@@ -1,5 +1,25 @@
-/** Where to write a CSV. Must be called directly from a click. */
-export function pickCsvFile(suggestedName: string): Promise<FileSystemFileHandle> {
+/**
+ * Ask where to save, then stream there. Must be called directly from a click.
+ * Returns the file name, or undefined if the user closed the picker.
+ */
+export async function saveCsvAs(
+  suggestedName: string,
+  parts: AsyncIterable<Response>,
+  onStart: () => void,
+): Promise<string | undefined> {
+  let handle: FileSystemFileHandle;
+  try {
+    handle = await pickCsvFile(suggestedName);
+  } catch (error) {
+    if ((error as Error).name === "AbortError") return;
+    throw error;
+  }
+  onStart();
+  await writeCsvParts(await handle.createWritable(), parts);
+  return handle.name;
+}
+
+function pickCsvFile(suggestedName: string): Promise<FileSystemFileHandle> {
   const picker = (window as unknown as { showSaveFilePicker: SavePicker }).showSaveFilePicker;
   return picker({
     suggestedName,

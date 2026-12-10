@@ -3,6 +3,7 @@ import { isApiHost } from "../../src/connection/host";
 import { OrgHeader } from "../../src/connection/OrgHeader";
 import { getSessionId } from "../../src/connection/session";
 import { ExportPage } from "../../src/export/ExportPage";
+import { JobsPage } from "../../src/jobs/JobsPage";
 import { LoadPage } from "../../src/load/LoadPage";
 import type { Connection } from "../../src/salesforce/http";
 import { getOrg, latestApiPath, type Org } from "../../src/salesforce/org";
@@ -23,7 +24,7 @@ export function App() {
   return <OrgPage connection={connection} />;
 }
 
-const TABS = { load: "Load", export: "Export" } as const;
+const TABS = { load: "Load", export: "Export", jobs: "Jobs" } as const;
 
 function OrgPage({ connection }: { connection: Connection }) {
   const [org, setOrg] = useState<Org & { apiPath: string }>();
@@ -56,7 +57,7 @@ function OrgPage({ connection }: { connection: Connection }) {
               </button>
             ))}
           </nav>
-          {/* Both stay mounted, so switching tabs never interrupts a run. */}
+          {/* All stay mounted, so switching tabs never interrupts a run or a download. */}
           <div hidden={tab !== "load"}>
             {/* A new key clears every choice made for the previous load. */}
             <LoadPage
@@ -69,6 +70,9 @@ function OrgPage({ connection }: { connection: Connection }) {
           </div>
           <div hidden={tab !== "export"}>
             <ExportPage connection={connection} apiPath={org.apiPath} />
+          </div>
+          <div hidden={tab !== "jobs"}>
+            <JobsPage connection={connection} apiPath={org.apiPath} active={tab === "jobs"} />
           </div>
         </>
       ) : (

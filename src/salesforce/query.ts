@@ -1,4 +1,5 @@
 import { type Connection, request } from "./http";
+import { listJobs } from "./list";
 import type { JobState } from "./poll";
 
 export interface QueryJob {
@@ -14,6 +15,14 @@ export interface QueryJob {
 export function queryApi(connection: Connection, apiPath: string) {
   const base = `${apiPath}/jobs/query`;
   return {
+    listJobs: () => listJobs(connection, `${base}?jobType=V2Query`),
+    abortJob: async (jobId: string): Promise<void> => {
+      await request(connection, `${base}/${jobId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: "Aborted" }),
+      });
+    },
     createJob: async (query: string, includeDeleted: boolean): Promise<QueryJob> => {
       const response = await request(connection, base, {
         method: "POST",

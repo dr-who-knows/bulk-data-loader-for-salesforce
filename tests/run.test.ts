@@ -9,6 +9,7 @@ const job = (state: Job["state"], id = "750"): Job => ({ id, state });
 function fakeApi(...states: Job["state"][]) {
   let created = 0;
   return {
+    listJobs: vi.fn(async () => []),
     createJob: vi.fn(async () => job("Open", `750-${++created}`)),
     uploadData: vi.fn(async (_id: string, _csv: Blob) => {}),
     completeUpload: vi.fn(async (id: string) => job("UploadComplete", id)),

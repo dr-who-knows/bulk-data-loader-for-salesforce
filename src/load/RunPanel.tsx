@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { IngestApi, ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
-import { pickCsvFile, writeCsvParts } from "../ui/saveCsv";
+import { saveCsvAs } from "../ui/saveCsv";
 import { readRows } from "./csv";
 import { type JobRun, type LoadResult, unsentNotice } from "./run";
 
@@ -38,13 +38,12 @@ export function RunPanel({ api, name, jobs, totalRows, result, onNewLoad }: Prop
     setError("");
     setSaved("");
     try {
-      const handle = await pickCsvFile(`${name}-${label}.csv`);
-      setSaving(true);
-      await writeCsvParts(await handle.createWritable(), results(kind, from));
-      setSaved(`Saved ${handle.name}`);
+      const file = await saveCsvAs(`${name}-${label}.csv`, results(kind, from), () =>
+        setSaving(true),
+      );
+      if (file) setSaved(`Saved ${file}`);
     } catch (e) {
-      // Closing the file picker is not an error.
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      setError((e as Error).message);
     } finally {
       setSaving(false);
     }

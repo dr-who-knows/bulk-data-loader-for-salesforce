@@ -1,4 +1,5 @@
 import { type Connection, request } from "./http";
+import { listJobs } from "./list";
 import type { JobState } from "./poll";
 
 export type Operation = "insert" | "update" | "upsert" | "delete" | "hardDelete";
@@ -33,6 +34,7 @@ export function ingestApi(connection: Connection, apiPath: string) {
   };
 
   return {
+    listJobs: () => listJobs(connection, `${base}?jobType=V2Ingest`),
     createJob: (spec: JobSpec) =>
       sendJson("POST", base, {
         ...spec,

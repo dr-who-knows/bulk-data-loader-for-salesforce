@@ -30,3 +30,12 @@ export async function* resultPages(
     locator = next;
   } while (locator !== "null");
 }
+
+/** Why a saved export should not be trusted, or "" if its count is right. */
+export function countMismatch(expected: number | undefined, saved: number): string {
+  if (expected === undefined || expected === saved) return "";
+  return (
+    `Salesforce counted ${expected.toLocaleString()} records but returned ` +
+    `${saved.toLocaleString()}. Check the file before relying on it.`
+  );
+}

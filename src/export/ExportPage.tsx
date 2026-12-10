@@ -1,9 +1,9 @@
 import { type FormEvent, useMemo, useState } from "react";
 import type { Connection } from "../salesforce/http";
 import { queryApi, type QueryJob } from "../salesforce/query";
-import { pickCsvFile, writeCsvParts } from "../ui/saveCsv";
+import { saveCsvAs } from "../ui/saveCsv";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
-import { resultPages, runQuery } from "./run";
+import { countMismatch, resultPages, runQuery } from "./run";
 
 interface Saved {
   file: string;
@@ -25,6 +25,7 @@ export function ExportPage({ connection, apiPath }: { connection: Connection; ap
 
   const complete = job?.state === "JobComplete";
   const expected = job?.numberRecordsProcessed;
+  const mismatch = saved && countMismatch(expected, saved.records);
 
   /** Results on screen always belong to the query on screen, so an edit clears them. */
   function clear() {
@@ -49,16 +50,15 @@ export function ExportPage({ connection, apiPath }: { connection: Connection; ap
     setSaved(undefined);
     setError("");
     try {
-      const handle = await pickCsvFile(`${job!.object}-export.csv`);
-      setSaving(true);
-      setWritten(0);
       let records = 0;
       const pages = resultPages(api, job!.id, (count) => setWritten((records += count)));
-      await writeCsvParts(await handle.createWritable(), pages);
-      setSaved({ file: handle.name, records });
+      const file = await saveCsvAs(`${job!.object}-export.csv`, pages, () => {
+        setSaving(true);
+        setWritten(0);
+      });
+      if (file) setSaved({ file, records });
     } catch (e) {
-      // Closing the file picker is not an error.
-      if ((e as Error).name !== "AbortError") setError((e as Error).message);
+      setError((e as Error).message);
     }
     setSaving(false);
   }
@@ -120,12 +120,7 @@ export function ExportPage({ connection, apiPath }: { connection: Connection; ap
               Saved {saved.records.toLocaleString()} records to {saved.file}
             </p>
           )}
-          {saved && expected !== undefined && saved.records !== expected && (
-            <p className="error">
-              Salesforce counted {expected.toLocaleString()} records but returned{" "}
-              {saved.records.toLocaleString()}. Check the file before relying on it.
-            </p>
-          )}
+          {mismatch && <p className="error">{mismatch}</p>}
         </section>
       )}
       {error && <p className="error">{error}</p>}

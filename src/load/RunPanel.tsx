@@ -50,7 +50,7 @@ export function RunPanel({ api, name, jobs, totalRows, result, onNewLoad }: Prop
 
   return (
     <section>
-      <h2>{result ? "Result" : "Loading"}</h2>
+      <h2>{result ? "Result" : "Running"}</h2>
       {!result && (
         <p className="warning">Keep this tab open until all {totalRows.toLocaleString()} rows are sent.</p>
       )}
@@ -60,30 +60,32 @@ export function RunPanel({ api, name, jobs, totalRows, result, onNewLoad }: Prop
         </strong>{" "}
         of {totalRows.toLocaleString()} rows
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Rows</th>
-            <th>Job</th>
-            <th>State</th>
-            <th>Processed</th>
-            <th>Failed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map(({ job, firstRow, lastRow }) => (
-            <tr key={job.id}>
-              <td>
-                {firstRow.toLocaleString()}-{lastRow.toLocaleString()}
-              </td>
-              <td>{job.id}</td>
-              <td>{job.state}</td>
-              <td>{job.numberRecordsProcessed?.toLocaleString()}</td>
-              <td>{job.numberRecordsFailed?.toLocaleString()}</td>
+      {jobs.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>Rows</th>
+              <th>Job</th>
+              <th>State</th>
+              <th>Processed</th>
+              <th>Failed</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {jobs.map(({ job, firstRow, lastRow }) => (
+              <tr key={job.id}>
+                <td>
+                  {firstRow.toLocaleString()}-{lastRow.toLocaleString()}
+                </td>
+                <td>{job.id}</td>
+                <td>{job.state}</td>
+                <td>{job.numberRecordsProcessed?.toLocaleString()}</td>
+                <td>{job.numberRecordsFailed?.toLocaleString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {result?.error && <p className="error">{result.error}</p>}
       {result &&

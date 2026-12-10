@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { autoMap, planColumns, resolveTarget } from "../src/load/mapping";
+import {
+  autoMap,
+  findIdColumn,
+  planColumns,
+  planDelete,
+  resolveTarget,
+} from "../src/load/mapping";
 import type { Field } from "../src/salesforce/describe";
 
 const field = (name: string, extra: Partial<Field> = {}): Field => ({
@@ -83,5 +89,14 @@ describe("planColumns", () => {
       ).columns.map((c) => c.blankClears);
     expect(clears("update")).toEqual([false, true]);
     expect(clears("insert")).toEqual([false]);
+  });
+});
+
+describe("delete", () => {
+  it("takes the Id column and sends nothing else", () => {
+    expect(findIdColumn(["Name", " ID "])).toBe(1);
+    expect(findIdColumn(["sf__Id", "AccountId"])).toBe(-1);
+    expect(planDelete(1).columns).toEqual([{ index: 1, target: "Id", blankClears: false }]);
+    expect(planDelete(-1).problems).toEqual(["Choose the column with the record IDs."]);
   });
 });

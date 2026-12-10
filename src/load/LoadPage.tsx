@@ -5,12 +5,26 @@ import { ingestApi, type JobSpec } from "../salesforce/ingest";
 import type { Org } from "../salesforce/org";
 import { buildUploads } from "./chunks";
 import { type FileSummary, inspectCsv } from "./csv";
-import { autoMap, keyFields, type Mapping, planColumns } from "./mapping";
+import { checkIds } from "./ids";
+import {
+  autoMap,
+  findIdColumn,
+  keyFields,
+  type Mapping,
+  planColumns,
+  planDelete,
+} from "./mapping";
 import { MappingTable } from "./MappingTable";
 import { type JobRun, type LoadResult, runLoad } from "./run";
 import { RunPanel } from "./RunPanel";
 
-const OPERATIONS = { insert: "Insert", update: "Update", upsert: "Upsert" } as const;
+const OPERATIONS = {
+  insert: "Insert",
+  update: "Update",
+  upsert: "Upsert",
+  delete: "Delete",
+  hardDelete: "Hard delete",
+} as const;
 type LoadOperation = keyof typeof OPERATIONS;
 
 interface Props {
@@ -31,6 +45,9 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
   const [checked, setChecked] = useState(0);
   const [externalId, setExternalId] = useState("");
   const [edited, setEdited] = useState<Mapping>();
+  const [pickedId, setPickedId] = useState<number>();
+  /** "" once every ID has been checked and found good. */
+  const [idProblem, setIdProblem] = useState<string>();
   const [blankClears, setBlankClears] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [jobs, setJobs] = useState<JobRun[]>([]);
@@ -38,8 +55,12 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
   const [result, setResult] = useState<LoadResult>();
   const [error, setError] = useState("");
 
-  const choices = objects.filter((o) => (operation === "insert" ? o.createable : o.updateable));
-  const object = choices.find((o) => o.name.toLowerCase() === objectText.trim().toLowerCase())?.name;
+  const isDelete = operation === "delete" || operation === "hardDelete";
+  const allowed = isDelete ? "deletable" : operation === "insert" ? "createable" : "updateable";
+  const choices = objects.filter((o) => o[allowed]);
+  const target = choices.find((o) => o.name.toLowerCase() === objectText.trim().toLowerCase());
+  const object = target?.name;
+  const idColumn = pickedId ?? (summary ? findIdColumn(summary.header) : -1);
 
   useEffect(() => {
     listObjects(connection, apiPath).then(setObjects, (e: Error) => setError(e.message));
@@ -84,13 +105,28 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
     [fields, summary, operation, externalId],
   );
   const mapping = edited ?? automatic;
-  const plan =
-    mapping && fields && planColumns(mapping, fields, operation, externalId, blankClears);
+  const plan = isDelete
+    ? summary && planDelete(idColumn)
+    : mapping && fields && planColumns(mapping, fields, operation, externalId, blankClears);
+
+  useEffect(() => {
+    setIdProblem(undefined);
+    if (!isDelete || !file || !summary || !target || idColumn < 0) return;
+    let current = true;
+    checkIds(file, summary.delimiter, idColumn, target).then(
+      (problem) => current && setIdProblem(problem),
+      (e: Error) => current && setError(e.message),
+    );
+    return () => {
+      current = false;
+    };
+  }, [isDelete, file, summary, target, idColumn]);
 
   /** Any change to what is loaded starts the mapping and confirmation over. */
   function change(apply: () => void) {
     apply();
     setEdited(undefined);
+    setPickedId(undefined);
     setConfirmation("");
     setError("");
   }
@@ -109,9 +145,16 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
   }
 
   const locked = running || result !== undefined;
-  const needsConfirmation = org.kind === "production";
+  const needsConfirmation = isDelete || org.kind === "production";
   const ready =
-    summary && summary.rows > 0 && plan && !plan.problems.length && object !== undefined;
+    summary &&
+    summary.rows > 0 &&
+    plan &&
+    !plan.problems.length &&
+    object !== undefined &&
+    (!isDelete || idProblem === "");
+  const count = (noun: string) =>
+    `${summary?.rows.toLocaleString()} ${noun}${summary?.rows === 1 ? "" : "s"}`;
 
   return (
     <>
@@ -166,18 +209,40 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
             </select>
           </label>
         )}
-        {operation !== "insert" && (
+        {(operation === "update" || operation === "upsert") && (
           <label className="check">
             <input
               type="checkbox"
               checked={blankClears}
-              onChange={(e) => setBlankClears(e.target.checked)}
+              onChange={(e) => {
+                setBlankClears(e.target.checked);
+                setConfirmation("");
+              }}
             />
             Blank cells clear the field (otherwise they are ignored)
           </label>
         )}
         {file && !summary && !error && <p>Checking the file… {checked.toLocaleString()} rows</p>}
-        {summary && fields && mapping && (
+        {isDelete && summary && (
+          <label>
+            Column with record IDs
+            <select
+              value={idColumn}
+              onChange={(e) => {
+                setPickedId(Number(e.target.value));
+                setConfirmation("");
+              }}
+            >
+              <option value={-1}>Choose…</option>
+              {summary.header.map((column, i) => (
+                <option key={i} value={i}>
+                  {column}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!isDelete && summary && fields && mapping && (
           <MappingTable
             summary={summary}
             fields={fields}
@@ -195,23 +260,39 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
       {error && <p className="error">{error}</p>}
       {summary?.rows === 0 && <p className="error">The file has a header but no rows.</p>}
       {!locked && plan?.problems.map((p) => <p key={p} className="error">{p}</p>)}
+      {!locked && isDelete && summary && target && idColumn >= 0 && idProblem === undefined && !error && (
+        <p>Checking the IDs…</p>
+      )}
+      {!locked && idProblem && <p className="error">{idProblem}</p>}
 
       {!locked && ready && (
         <Review
           sentence={
-            `${OPERATIONS[operation]} ${summary.rows.toLocaleString()} rows ` +
-            `into ${object} in ${org.name}.`
+            isDelete
+              ? `${OPERATIONS[operation]} ${count(`${object} record`)} from ${org.name}.`
+              : `${OPERATIONS[operation]} ${count("row")} into ${object} in ${org.name}.`
           }
           skipped={summary.header.filter((_, i) => !plan.columns.some((c) => c.index === i))}
           naCells={
-            operation === "insert"
-              ? 0
-              : plan.columns.reduce((sum, c) => sum + summary.naCounts[c.index]!, 0)
+            operation === "update" || operation === "upsert"
+              ? plan.columns.reduce((sum, c) => sum + summary.naCounts[c.index]!, 0)
+              : 0
           }
         >
+          {operation === "delete" && (
+            <p className="warning">
+              Deleted records go to the Recycle Bin. Their related records may be deleted too.
+            </p>
+          )}
+          {operation === "hardDelete" && (
+            <p className="warning">
+              Hard delete skips the Recycle Bin and cannot be undone. It needs the "Bulk API Hard
+              Delete" permission.
+            </p>
+          )}
           {needsConfirmation && (
             <label>
-              This is production. Type {object} to confirm
+              {org.kind === "production" && "This is production. "}Type {object} to confirm
               <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
             </label>
           )}

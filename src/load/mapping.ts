@@ -85,6 +85,17 @@ export interface Plan {
   problems: string[];
 }
 
+/** The column a delete takes its IDs from unless the user picks another; -1 if none. */
+export const findIdColumn = (header: string[]) =>
+  header.findIndex((column) => same(column.trim(), "Id"));
+
+/** A delete sends the ID column and nothing else. */
+export function planDelete(idColumn: number): Plan {
+  return idColumn < 0
+    ? { columns: [], problems: ["Choose the column with the record IDs."] }
+    : { columns: [{ index: idColumn, target: "Id", blankClears: false }], problems: [] };
+}
+
 export function planColumns(
   mapping: Mapping,
   fields: Field[],

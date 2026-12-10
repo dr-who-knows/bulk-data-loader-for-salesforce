@@ -5,6 +5,9 @@ export interface SObject {
   label: string;
   createable: boolean;
   updateable: boolean;
+  deletable: boolean;
+  /** The first three characters of the object's record IDs. */
+  keyPrefix: string | null;
 }
 
 export interface Field {
@@ -21,7 +24,7 @@ export interface Field {
 export async function listObjects(connection: Connection, apiPath: string): Promise<SObject[]> {
   const response = await request(connection, `${apiPath}/sobjects`);
   const { sobjects } = await response.json();
-  return (sobjects as SObject[]).filter((o) => o.createable || o.updateable);
+  return (sobjects as SObject[]).filter((o) => o.createable || o.updateable || o.deletable);
 }
 
 export async function describeFields(

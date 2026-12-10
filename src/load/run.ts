@@ -1,10 +1,6 @@
 import type { IngestApi, Job, JobSpec } from "../salesforce/ingest";
+import { isFinished, waitForJob } from "../salesforce/poll";
 import type { Upload } from "./chunks";
-
-const FINISHED: Job["state"][] = ["JobComplete", "Failed", "Aborted"];
-const MAX_POLL_MS = 10_000;
-
-export const isFinished = (job: Job) => FINISHED.includes(job.state);
 
 /** Create one job, upload its data and wait for Salesforce to finish it. */
 export async function runJob(
@@ -22,15 +18,7 @@ export async function runJob(
     await abortIfOpen(api, created.id, onUpdate);
     throw error;
   }
-
-  let delay = pollMs;
-  for (;;) {
-    const job = await api.getJob(created.id);
-    onUpdate(job);
-    if (isFinished(job)) return job;
-    await new Promise((resolve) => setTimeout(resolve, delay));
-    delay = Math.min(delay * 1.5, MAX_POLL_MS);
-  }
+  return waitForJob(() => api.getJob(created.id), { pollMs, onUpdate });
 }
 
 /**

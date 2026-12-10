@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { writeCsvParts } from "../src/ui/saveCsv";
 
 /** A response whose body arrives in the given pieces. */
-const part = (...pieces: string[]) => async () =>
+const part = (...pieces: string[]) =>
   new Response(
     new ReadableStream({
       start(controller) {
@@ -11,6 +11,10 @@ const part = (...pieces: string[]) => async () =>
       },
     }),
   );
+
+async function* inTurn(...parts: Response[]) {
+  yield* parts;
+}
 
 function sink() {
   const chunks: Uint8Array[] = [];
@@ -22,22 +26,33 @@ function sink() {
 describe("writeCsvParts", () => {
   it("keeps one header, even when it spans several pieces", async () => {
     const { out, text } = sink();
-    await writeCsvParts(out, [part("Id,N\n1,a\n"), part("Id", ",N", "\n2,b\n"), part("Id,N\n")]);
+    const parts = [part("Id,N\n1,a\n"), part("Id", ",N", "\n2,b\n"), part("Id,N\n")];
+    await writeCsvParts(out, inTurn(...parts));
     expect(await text()).toBe("Id,N\n1,a\n2,b\n");
   });
 
   it("does not glue rows together when a part lacks a final newline", async () => {
     const { out, text } = sink();
-    await writeCsvParts(out, [part("h\n1"), part("h\n2\n")]);
+    await writeCsvParts(out, inTurn(part("h\n1"), part("h\n2\n")));
     expect(await text()).toBe("h\n1\n2\n");
+  });
+
+  it("explains a download that is cut off", async () => {
+    const { out, abort } = sink();
+    const cut = new Response(
+      new ReadableStream({ start: (c) => c.error(new TypeError("network error")) }),
+    );
+    await expect(writeCsvParts(out, inTurn(cut))).rejects.toThrow("download was interrupted");
+    expect(abort).toHaveBeenCalled();
   });
 
   it("discards the file if a download fails", async () => {
     const { out, abort } = sink();
-    const failing = async () => {
+    async function* failing() {
+      yield part("h\n1\n");
       throw new Error("expired");
-    };
-    await expect(writeCsvParts(out, [part("h\n1\n"), failing])).rejects.toThrow("expired");
+    }
+    await expect(writeCsvParts(out, failing())).rejects.toThrow("expired");
     expect(abort).toHaveBeenCalled();
   });
 });

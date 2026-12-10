@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { IngestApi, ResultKind } from "../salesforce/ingest";
+import { isFinished } from "../salesforce/poll";
 import { pickCsvFile, writeCsvParts } from "../ui/saveCsv";
 import { readRows } from "./csv";
-import { isFinished, type JobRun, type LoadResult, unsentNotice } from "./run";
+import { type JobRun, type LoadResult, unsentNotice } from "./run";
 
 const PREVIEW_ROWS = 20;
 
@@ -29,16 +30,17 @@ export function RunPanel({ api, name, jobs, totalRows, result, onNewLoad }: Prop
   const failed = sum((j) => j.job.numberRecordsFailed);
   const interrupted = done.filter((j) => j.job.state !== "JobComplete");
 
+  async function* results(kind: ResultKind, from: JobRun[]) {
+    for (const j of from) yield api.getResults(j.job.id, kind);
+  }
+
   async function save(kind: ResultKind, label: string, from: JobRun[]) {
     setError("");
     setSaved("");
     try {
       const handle = await pickCsvFile(`${name}-${label}.csv`);
       setSaving(true);
-      await writeCsvParts(
-        await handle.createWritable(),
-        from.map((j) => () => api.getResults(j.job.id, kind)),
-      );
+      await writeCsvParts(await handle.createWritable(), results(kind, from));
       setSaved(`Saved ${handle.name}`);
     } catch (e) {
       // Closing the file picker is not an error.

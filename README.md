@@ -4,7 +4,7 @@ An open-source Chrome extension that loads CSV data into Salesforce with Bulk AP
 using the login you already have in your browser.
 
 **Status:** early development. Insert, update, upsert, delete and hard delete from a CSV file
-work. Export and job history are not built yet.
+work, as does export with SOQL. Job history is not built yet.
 
 ## Build and install
 

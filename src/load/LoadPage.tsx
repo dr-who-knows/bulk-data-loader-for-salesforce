@@ -3,6 +3,7 @@ import { describeFields, type Field, listObjects, type SObject } from "../salesf
 import type { Connection } from "../salesforce/http";
 import { ingestApi, type JobSpec } from "../salesforce/ingest";
 import type { Org } from "../salesforce/org";
+import { useLeaveWarning } from "../ui/useLeaveWarning";
 import { buildUploads } from "./chunks";
 import { type FileSummary, inspectCsv } from "./csv";
 import { checkIds } from "./ids";
@@ -93,12 +94,7 @@ export function LoadPage({ connection, apiPath, org, onNewLoad }: Props) {
     };
   }, [file]);
 
-  useEffect(() => {
-    if (!running) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [running]);
+  useLeaveWarning(running);
 
   const automatic = useMemo(
     () => fields && summary && autoMap(summary.header, fields, operation, externalId),

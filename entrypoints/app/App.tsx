@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isApiHost } from "../../src/connection/host";
 import { OrgHeader } from "../../src/connection/OrgHeader";
 import { getSessionId } from "../../src/connection/session";
+import { ExportPage } from "../../src/export/ExportPage";
 import { LoadPage } from "../../src/load/LoadPage";
 import type { Connection } from "../../src/salesforce/http";
 import { getOrg, latestApiPath, type Org } from "../../src/salesforce/org";
@@ -22,10 +23,13 @@ export function App() {
   return <OrgPage connection={connection} />;
 }
 
+const TABS = { load: "Load", export: "Export" } as const;
+
 function OrgPage({ connection }: { connection: Connection }) {
   const [org, setOrg] = useState<Org & { apiPath: string }>();
   const [error, setError] = useState("");
   const [loadNumber, setLoadNumber] = useState(0);
+  const [tab, setTab] = useState<keyof typeof TABS>("load");
 
   useEffect(() => {
     (async () => {
@@ -41,14 +45,31 @@ function OrgPage({ connection }: { connection: Connection }) {
       {org ? (
         <>
           <OrgHeader org={org} host={connection.host} />
-          {/* A new key clears every choice made for the previous load. */}
-          <LoadPage
-            key={loadNumber}
-            connection={connection}
-            apiPath={org.apiPath}
-            org={org}
-            onNewLoad={() => setLoadNumber((n) => n + 1)}
-          />
+          <nav className="tabs">
+            {Object.entries(TABS).map(([key, label]) => (
+              <button
+                key={key}
+                aria-current={tab === key ? "page" : undefined}
+                onClick={() => setTab(key as keyof typeof TABS)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          {/* Both stay mounted, so switching tabs never interrupts a run. */}
+          <div hidden={tab !== "load"}>
+            {/* A new key clears every choice made for the previous load. */}
+            <LoadPage
+              key={loadNumber}
+              connection={connection}
+              apiPath={org.apiPath}
+              org={org}
+              onNewLoad={() => setLoadNumber((n) => n + 1)}
+            />
+          </div>
+          <div hidden={tab !== "export"}>
+            <ExportPage connection={connection} apiPath={org.apiPath} />
+          </div>
         </>
       ) : (
         !error && <p>Connecting to {connection.host}…</p>

@@ -24,6 +24,22 @@ main {
 .badge.production {
   background: #b3261e;
 }
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+.tabs button[aria-current] {
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
 fieldset {
   border: 0;
   margin: 0;
@@ -34,6 +50,13 @@ label {
   gap: 0.25rem;
   max-width: 24rem;
   margin-bottom: 1rem;
+}
+label.query {
+  max-width: none;
+}
+textarea {
+  font-family: ui-monospace, monospace;
+  padding: 0.5rem;
 }
 label.check {
   display: flex;

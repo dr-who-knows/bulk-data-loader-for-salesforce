@@ -1,10 +1,11 @@
 import { type Connection, request } from "./http";
+import type { JobState } from "./poll";
 
 export type Operation = "insert" | "update" | "upsert" | "delete" | "hardDelete";
 
 export interface Job {
   id: string;
-  state: "Open" | "UploadComplete" | "InProgress" | "JobComplete" | "Failed" | "Aborted";
+  state: JobState;
   numberRecordsProcessed?: number;
   numberRecordsFailed?: number;
   errorMessage?: string;

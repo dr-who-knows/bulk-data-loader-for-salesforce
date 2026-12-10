@@ -15,16 +15,18 @@ type SavePicker = (options: object) => Promise<FileSystemFileHandle>;
  */
 export async function writeCsvParts(
   out: WritableStream<Uint8Array>,
-  parts: (() => Promise<Response>)[],
+  parts: AsyncIterable<Response>,
 ): Promise<void> {
   const writer = out.getWriter();
   try {
-    for (const [index, part] of parts.entries()) {
-      let skippingHeader = index > 0;
+    let skippingHeader = false;
+    for await (const part of parts) {
       let lastByte = 0x0a;
-      const reader = (await part()).body!.getReader();
+      const reader = part.body!.getReader();
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await reader.read().catch(() => {
+          throw new Error("The download was interrupted. Save the file again.");
+        });
         if (done) break;
         let chunk = value;
         if (skippingHeader) {
@@ -40,6 +42,7 @@ export async function writeCsvParts(
       }
       // Keep the next part from continuing this one's last row.
       if (lastByte !== 0x0a) await writer.write(new Uint8Array([0x0a]));
+      skippingHeader = true;
     }
     await writer.close();
   } catch (error) {

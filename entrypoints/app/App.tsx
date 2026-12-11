@@ -4,7 +4,7 @@ import { OrgCard } from "../../src/connection/OrgCard";
 import { getSessionId } from "../../src/connection/session";
 import { ExportPage } from "../../src/export/ExportPage";
 import { JobsPage } from "../../src/jobs/JobsPage";
-import { LoadPage } from "../../src/load/LoadPage";
+import { type Choices, LoadPage } from "../../src/load/LoadPage";
 import type { Connection } from "../../src/salesforce/http";
 import { getOrg, latestApiPath, type Org } from "../../src/salesforce/org";
 import { getUser, type User } from "../../src/salesforce/user";
@@ -52,7 +52,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
   const [org, setOrg] = useState<Org & { apiPath: string }>();
   const [user, setUser] = useState<User>();
   const [error, setError] = useState("");
-  const [loadNumber, setLoadNumber] = useState(0);
+  const [load, setLoad] = useState<{ number: number; initial?: Choices }>({ number: 0 });
   const [page, setPage] = useState<Page>("load");
 
   useEffect(() => {
@@ -90,18 +90,25 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
             <section hidden={page !== "load"}>
               {/* A new key clears every choice made for the previous load. */}
               <LoadPage
-                key={loadNumber}
+                key={load.number}
                 connection={connection}
                 apiPath={org.apiPath}
                 org={org}
-                onNewLoad={() => setLoadNumber((n) => n + 1)}
+                active={page === "load"}
+                initial={load.initial}
+                onNewLoad={(initial) => setLoad(({ number }) => ({ number: number + 1, initial }))}
               />
             </section>
             <section hidden={page !== "export"}>
               <ExportPage connection={connection} apiPath={org.apiPath} />
             </section>
             <section hidden={page !== "jobs"}>
-              <JobsPage connection={connection} apiPath={org.apiPath} active={page === "jobs"} />
+              <JobsPage
+                connection={connection}
+                apiPath={org.apiPath}
+                userId={user?.id}
+                active={page === "jobs"}
+              />
             </section>
             <section hidden={page !== "settings"}>
               <SettingsPage preferences={preferences} onChange={onPreferences} />

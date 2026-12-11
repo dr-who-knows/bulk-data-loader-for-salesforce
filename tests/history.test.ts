@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type HistoryJob, jobHistory } from "../src/jobs/history";
+import { formatWhen, type HistoryJob, jobHistory, jobTitle } from "../src/jobs/history";
 
 const job = (id: string, jobType: string, createdDate: string) => ({
   id,
@@ -58,6 +58,49 @@ describe("latest", () => {
       ["E1", "export", undefined],
     ]);
     expect(calls).not.toContain(`GET ${base}/ingest/L1`);
+  });
+});
+
+describe("filtering", () => {
+  const by = (id: string, jobType: string, createdById: string) => ({
+    ...job(id, jobType, "2026-12-01"),
+    createdById,
+  });
+
+  it("filters by kind and creator before taking the newest", async () => {
+    serve({
+      [`${base}/ingest?jobType=V2Ingest`]: {
+        done: true,
+        records: [by("L1", "V2Ingest", "me"), by("L2", "V2Ingest", "other")],
+      },
+      [`${base}/query?jobType=V2Query`]: { done: true, records: [by("E1", "V2Query", "me")] },
+    });
+    const ids = async (filter: Parameters<typeof history.latest>[1]) =>
+      (await history.latest(25, filter)).jobs.map((j) => j.id);
+
+    expect(await ids({})).toEqual(["L1", "L2", "E1"]);
+    expect(await ids({ createdById: "me" })).toEqual(["L1", "E1"]);
+    expect(await ids({ createdById: "me", kind: "load" })).toEqual(["L1"]);
+    expect(await ids({ kind: "export" })).toEqual(["E1"]);
+  });
+});
+
+describe("wording", () => {
+  const titled = (kind: "load" | "export", operation: string) =>
+    jobTitle({ kind, operation, object: "Lead" } as HistoryJob);
+
+  it("names a job by what it does", () => {
+    expect(titled("load", "hardDelete")).toBe("Hard delete Lead");
+    expect(titled("export", "query")).toBe("Export Lead");
+    expect(titled("export", "queryAll")).toBe("Export Lead with deleted");
+  });
+
+  it("says today and yesterday", () => {
+    const now = new Date(2026, 0, 1, 12);
+    const at = (...parts: [number, number, number]) => new Date(...parts, 8, 5).toISOString();
+    expect(formatWhen(at(2026, 0, 1), now)).toMatch(/^Today /);
+    expect(formatWhen(at(2025, 11, 31), now)).toMatch(/^Yesterday /);
+    expect(formatWhen(at(2025, 11, 30), now)).not.toMatch(/day/);
   });
 });
 

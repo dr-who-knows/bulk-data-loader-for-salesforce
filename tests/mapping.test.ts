@@ -5,6 +5,7 @@ import {
   planColumns,
   planDelete,
   resolveTarget,
+  suggestField,
 } from "../src/load/mapping";
 import type { Field } from "../src/salesforce/describe";
 
@@ -98,5 +99,34 @@ describe("delete", () => {
     expect(findIdColumn(["sf__Id", "AccountId"])).toBe(-1);
     expect(planDelete(1).columns).toEqual([{ index: 1, target: "Id", blankClears: false }]);
     expect(planDelete(-1).problems).toEqual(["Choose the column with the record IDs."]);
+  });
+});
+
+describe("suggestField", () => {
+  const address = [
+    field("BillingStreet", { label: "Billing Street" }),
+    field("ShippingStreet", { label: "Shipping Street" }),
+    field("AnnualRevenue", { label: "Annual Revenue" }),
+    field("Revenue_Code__c", { label: "Revenue" }),
+    field("CreatedDate", { label: "Created Date", createable: false }),
+  ];
+  const suggest = (column: string, used: string[] = []) =>
+    suggestField(column, address, "insert", "", used)?.name;
+
+  it("takes the first field that includes the column's words", () => {
+    expect(suggest("Street")).toBe("BillingStreet");
+    expect(suggest("Street", ["BillingStreet"])).toBe("ShippingStreet");
+  });
+
+  it("prefers the same words over a field that has more", () => {
+    expect(suggest("revenue")).toBe("Revenue_Code__c");
+    expect(suggest("annual_revenue")).toBe("AnnualRevenue");
+  });
+
+  it("suggests nothing it cannot back up", () => {
+    expect(suggest("Region (legacy)")).toBeUndefined();
+    expect(suggest("Billing Street Number")).toBeUndefined();
+    expect(suggest("Created")).toBeUndefined();
+    expect(suggest("%")).toBeUndefined();
   });
 });

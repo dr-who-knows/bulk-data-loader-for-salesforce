@@ -78,6 +78,43 @@ export function autoMap(
   });
 }
 
+const words = (text: string): string[] =>
+  text
+    .replace(/__c$/i, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .match(/[a-z0-9]+/g) ?? [];
+
+/**
+ * A likely field for a column that did not match, such as Billing Street for
+ * "Street". It is offered to the user and never applied by itself.
+ */
+export function suggestField(
+  column: string,
+  fields: Field[],
+  operation: Operation,
+  externalIdField: string,
+  used: Mapping,
+): Field | undefined {
+  const wanted = words(column);
+  if (!wanted.length) return;
+  let best: Field | undefined;
+  let bestScore = 0;
+
+  for (const field of fields) {
+    if (used.some((target) => same(target.trim(), field.name))) continue;
+    if ("error" in resolveTarget(field.name, fields, operation, externalIdField)) continue;
+    for (const text of [field.label, field.name]) {
+      const has = words(text);
+      // The same words, however written, beat a field that merely includes them.
+      let score = wanted.every((w) => has.includes(w)) ? wanted.length / has.length : 0;
+      if (wanted.join("") === has.join("")) score = 2;
+      if (score > bestScore) [best, bestScore] = [field, score];
+    }
+  }
+  return best;
+}
+
 export interface Plan {
   /** Source columns to send, in order, with their CSV headers. */
   columns: { index: number; target: string; blankClears: boolean }[];

@@ -1,31 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
 import { countMismatch } from "../export/run";
+import { plural } from "../load/operations";
 import type { Connection } from "../salesforce/http";
 import type { ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
 import { saveCsvAs } from "../ui/saveCsv";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
-import { type HistoryJob, jobHistory } from "./history";
+import { formatWhen, type HistoryJob, jobHistory, jobTitle, STATUS } from "./history";
 
 const PAGE = 25;
+const POLL_MS = 5000;
+const KINDS = [
+  [undefined, "All"],
+  ["load", "Loads"],
+  ["export", "Exports"],
+] as const;
 
 interface Props {
   connection: Connection;
   apiPath: string;
-  /** The list is read each time the tab is opened. */
+  /** The current user, once known; without it all users' jobs are listed. */
+  userId?: string;
+  /** The list is read each time the page is opened. */
   active: boolean;
 }
 
-export function JobsPage({ connection, apiPath, active }: Props) {
+export function JobsPage({ connection, apiPath, userId, active }: Props) {
   const history = useMemo(() => jobHistory(connection, apiPath), [connection, apiPath]);
   const [list, setList] = useState<{ jobs: HistoryJob[]; total: number }>();
   const [count, setCount] = useState(PAGE);
+  const [kind, setKind] = useState<HistoryJob["kind"]>();
+  const [onlyMine, setOnlyMine] = useState(true);
   const [refreshes, setRefreshes] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const createdById = onlyMine ? userId : undefined;
 
   useLeaveWarning(saving);
 
@@ -33,7 +45,7 @@ export function JobsPage({ connection, apiPath, active }: Props) {
     if (!active) return;
     let current = true;
     setLoading(true);
-    history.latest(count).then(
+    history.latest(count, { kind, createdById }).then(
       (latest) => {
         if (!current) return;
         setList(latest);
@@ -48,9 +60,30 @@ export function JobsPage({ connection, apiPath, active }: Props) {
     return () => {
       current = false;
     };
-  }, [history, active, count, refreshes]);
+  }, [history, active, count, kind, createdById, refreshes]);
 
-  const refresh = () => setRefreshes((n) => n + 1);
+  // While a listed job is running, ask about it again, and about it only.
+  useEffect(() => {
+    const unfinished = list?.jobs.filter((job) => !isFinished(job)) ?? [];
+    if (!active || !unfinished.length) return;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const latest = await Promise.all(unfinished.map(history.details));
+      setList(
+        (shown) =>
+          shown && {
+            ...shown,
+            jobs: shown.jobs.map((job) => latest.find((l) => l.id === job.id) ?? job),
+          },
+      );
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [history, active, list]);
+
+  const refresh = () => {
+    setError("");
+    setRefreshes((n) => n + 1);
+  };
 
   /** Run one action at a time, showing what went wrong. */
   async function act(action: () => Promise<void>) {
@@ -68,21 +101,21 @@ export function JobsPage({ connection, apiPath, active }: Props) {
 
   function abort(job: HistoryJob) {
     const kept = job.kind === "load" ? " Records already processed are not rolled back." : "";
-    if (!confirm(`Abort job ${job.id}?${kept}`)) return;
+    if (!confirm(`Abort "${jobTitle(job)}", job ${job.id}?${kept}`)) return;
     act(async () => {
       try {
         await history.abort(job);
         setMessage(`Aborted job ${job.id}`);
       } finally {
-        refresh(); // Also when refused: the job has likely moved on.
+        setRefreshes((n) => n + 1); // Also when refused: the job has likely moved on.
       }
     });
   }
 
-  function saveLoad(job: HistoryJob, kind: ResultKind, label: string) {
+  function saveLoad(job: HistoryJob, result: ResultKind, suffix: string) {
     act(async () => {
-      const name = `${job.object}-${job.operation}-${label}.csv`;
-      const file = await saveCsvAs(name, history.loadResults(job, kind), () => setSaving(true));
+      const name = `${job.object}-${job.operation}-${suffix}.csv`;
+      const file = await saveCsvAs(name, history.loadResults(job, result), () => setSaving(true));
       if (file) setMessage(`Saved ${file}`);
     });
   }
@@ -98,86 +131,173 @@ export function JobsPage({ connection, apiPath, active }: Props) {
     });
   }
 
-  const actions = (job: HistoryJob) => {
-    const button = (label: string, onClick: () => void) => (
-      <button disabled={busy} onClick={onClick}>
-        {label}
-      </button>
-    );
-    if (!isFinished(job)) return button("Abort", () => abort(job));
+  /** The result files a finished job offers. */
+  function downloads(job: HistoryJob) {
     if (job.kind === "export") {
-      return job.state === "JobComplete" && button("Save results", () => saveExport(job));
+      return job.state === "JobComplete"
+        ? [{ label: "Records", save: () => saveExport(job) }]
+        : [];
     }
     const failed = job.numberRecordsFailed ?? 0;
+    const succeeded = (job.numberRecordsProcessed ?? 0) - failed;
+    const files = [];
+    if (failed > 0) {
+      files.push({
+        label: plural(failed, "failed row"),
+        save: () => saveLoad(job, "failedResults", "failed"),
+      });
+    }
+    if (succeeded > 0) {
+      files.push({
+        label: plural(succeeded, "successful row"),
+        save: () => saveLoad(job, "successfulResults", "successful"),
+      });
+    }
+    if (job.state !== "JobComplete") {
+      files.push({
+        label: "Unprocessed rows",
+        save: () => saveLoad(job, "unprocessedrecords", "unprocessed"),
+      });
+    }
+    return files;
+  }
+
+  function actions(job: HistoryJob) {
+    if (!isFinished(job)) {
+      return (
+        <button disabled={busy} onClick={() => abort(job)}>
+          Abort
+        </button>
+      );
+    }
+    const files = downloads(job);
+    if (!files.length) return null;
+    if (job.kind === "export") {
+      return (
+        <button disabled={busy} onClick={files[0]!.save}>
+          Download
+        </button>
+      );
+    }
+    const menu = `download-${job.id}`;
     return (
       <>
-        {(job.numberRecordsProcessed ?? 0) > failed &&
-          button("Save successful", () => saveLoad(job, "successfulResults", "successful"))}
-        {failed > 0 && button("Save failed", () => saveLoad(job, "failedResults", "failed"))}
-        {job.state !== "JobComplete" &&
-          button("Save unprocessed", () => saveLoad(job, "unprocessedrecords", "unprocessed"))}
+        <button disabled={busy} popoverTarget={menu}>
+          Download
+        </button>
+        <div id={menu} popover="auto" className="menu">
+          {files.map((file) => (
+            <button
+              key={file.label}
+              className="link"
+              onClick={(e) => {
+                e.currentTarget.parentElement!.hidePopover();
+                file.save();
+              }}
+            >
+              {file.label}
+            </button>
+          ))}
+        </div>
       </>
     );
-  };
+  }
 
   return (
-    <>
-      <p className="actions">
-        <button disabled={loading} onClick={refresh}>
-          Refresh
-        </button>
-        {loading && <span>Loading…</span>}
-      </p>
-      <p className="hint">Bulk API 2.0 jobs. Salesforce keeps them for about 7 days.</p>
+    <div className="card">
+      <div className="row spread">
+        <div className="row">
+          <div className="segmented" role="group" aria-label="Jobs shown">
+            {KINDS.map(([value, label]) => (
+              <button
+                key={label}
+                aria-pressed={kind === value}
+                onClick={() => {
+                  setKind(value);
+                  setCount(PAGE);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {userId && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyMine}
+                onChange={(e) => {
+                  setOnlyMine(e.target.checked);
+                  setCount(PAGE);
+                }}
+              />
+              Only mine
+            </label>
+          )}
+        </div>
+        <div className="row">
+          <span className="muted">{loading ? "Loading…" : "Bulk API 2.0 jobs of the last 7 days"}</span>
+          <button className="link" disabled={loading} onClick={refresh}>
+            Refresh
+          </button>
+        </div>
+      </div>
       {saving && <p>Saving… Keep this tab open.</p>}
       {message && <p>{message}</p>}
       {error && <p className="error">{error}</p>}
-      {list?.total === 0 && <p>No jobs.</p>}
+      {list?.total === 0 && (
+        <p className="muted">
+          {createdById ? 'No jobs of yours. Untick "Only mine" to see everyone\'s.' : "No jobs."}
+        </p>
+      )}
       {list !== undefined && list.total > 0 && (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Created</th>
-                <th>Operation</th>
-                <th>Object</th>
-                <th>State</th>
-                <th>Processed</th>
-                <th>Failed</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.jobs.map((job) => (
+        <table className="jobs">
+          <thead>
+            <tr>
+              <th>Job</th>
+              <th className="hide-narrow">Started</th>
+              <th>Status</th>
+              <th className="num">Succeeded</th>
+              <th className="num">Failed</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {list.jobs.map((job) => {
+              const processed = job.numberRecordsProcessed;
+              const failed = job.kind === "load" ? job.numberRecordsFailed : undefined;
+              return (
                 <tr key={job.id}>
-                  <td>
-                    {new Date(job.createdDate).toLocaleString()}
-                    <div className="hint">{job.id}</div>
+                  <td title={job.id}>
+                    <strong>{jobTitle(job)}</strong>
                   </td>
-                  <td>{job.operation}</td>
-                  <td>{job.object}</td>
-                  <td>{job.state}</td>
-                  <td>{job.numberRecordsProcessed?.toLocaleString()}</td>
-                  <td>{job.numberRecordsFailed?.toLocaleString()}</td>
+                  <td className="hide-narrow">{formatWhen(job.createdDate)}</td>
                   <td>
-                    <div className="actions">{actions(job)}</div>
+                    <span className="state" data-state={job.state}>
+                      {STATUS[job.state]}
+                    </span>
                   </td>
+                  <td className="num">
+                    {processed !== undefined && (processed - (failed ?? 0)).toLocaleString()}
+                  </td>
+                  <td className="num">{failed?.toLocaleString()}</td>
+                  <td>{actions(job)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       )}
       {list !== undefined && list.total > list.jobs.length && (
-        <p className="actions">
+        <div className="row">
           <button disabled={loading} onClick={() => setCount((n) => n + PAGE)}>
             Show more
           </button>
-          <span>
+          <span className="muted">
             Showing {list.jobs.length} of {list.total.toLocaleString()}
           </span>
-        </p>
+        </div>
       )}
-    </>
+    </div>
   );
 }

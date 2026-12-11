@@ -92,7 +92,7 @@ describe("inspectCsv", () => {
     expect(summary).toEqual({
       delimiter: ";",
       header: ["a", "b"],
-      sample: ["1", "#N/A"],
+      sample: [["1", "#N/A"], ["2", "x"]],
       rows: 2,
       naCounts: [0, 1],
     });

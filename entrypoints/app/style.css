@@ -30,7 +30,9 @@ textarea {
   font: inherit;
   color: inherit;
 }
-button {
+button,
+.button {
+  display: inline-block;
   cursor: pointer;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -47,6 +49,11 @@ button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+}
+button.primary.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: var(--card);
 }
 button.link {
   border: 0;
@@ -70,7 +77,8 @@ input[type="radio"] {
 input[aria-invalid="true"] {
   border-color: var(--bad);
 }
-:focus-visible {
+:focus-visible,
+.button:focus-within {
   outline: 2px solid var(--link);
   outline-offset: 1px;
 }
@@ -236,6 +244,233 @@ label.choice {
   height: 1.25rem;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card > p:last-child {
+  margin-bottom: 0;
+}
+.big {
+  font-size: 24px;
+  font-weight: 700;
+}
+summary {
+  cursor: pointer;
+}
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.segmented button {
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+}
+.segmented button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.segmented button:last-child {
+  border-right: 0;
+  border-radius: 0 5px 5px 0;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.segmented button.danger {
+  color: var(--bad);
+}
+.segmented button.danger[aria-pressed="true"] {
+  background: var(--bad);
+  color: var(--card);
+}
+
+/* ---- a searchable list, and a menu ---- */
+.picker {
+  position: relative;
+}
+.picker > label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.menu {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px #0004;
+  padding: 4px;
+}
+.picker .menu {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  max-width: 26rem;
+  max-height: 16rem;
+  overflow: auto;
+  margin: 2px 0 0;
+  list-style: none;
+}
+.picker .menu li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.picker .menu li span {
+  color: var(--muted);
+}
+.picker .menu li[data-active],
+.picker .menu li[data-active] span {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.menu[popover] {
+  inset: auto;
+  margin: 2px 0 0;
+  position-area: bottom span-left;
+}
+.menu[popover]:popover-open {
+  display: grid;
+  justify-items: start;
+}
+
+/* ---- load ---- */
+.setup {
+  display: grid;
+  grid-template-columns: auto minmax(10rem, 1fr) minmax(12rem, 1.2fr);
+  gap: 1rem;
+  align-items: start;
+}
+.setup > div > span {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+.setup .extra {
+  grid-column: 1 / -1;
+  max-width: 28rem;
+}
+.drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.7rem;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: var(--tint);
+  overflow-wrap: anywhere;
+}
+.drop .button {
+  padding-block: 0.2rem;
+}
+.mapping th:last-child {
+  width: 45%;
+}
+.mapping .sample {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+/* A column of its own for suggestions keeps every box the same width. */
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+.field > button {
+  justify-self: start;
+  text-align: left;
+}
+.code {
+  font-size: 11px;
+}
+tr.unsent td:first-child {
+  box-shadow: inset 3px 0 var(--unsent);
+}
+tr.unsent input {
+  background: var(--unsent-wash);
+}
+.actionbar {
+  position: fixed;
+  z-index: 5;
+  left: var(--side);
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.7rem 1.5rem;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 16px #0000001a;
+}
+.actionbar .warning,
+.actionbar .error,
+.actionbar .muted {
+  max-width: 44rem;
+}
+.actionbar input {
+  width: 11rem;
+}
+.bar {
+  display: flex;
+  height: 12px;
+  margin: 0.75rem 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--tint);
+}
+.bar i {
+  background: var(--good);
+}
+.bar b {
+  background: var(--bad);
+}
+
+/* ---- jobs ---- */
+.jobs {
+  margin-block: 0.75rem;
+}
+.state {
+  white-space: nowrap;
+}
+.state::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.45rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.state[data-state="JobComplete"]::before {
+  background: var(--good);
+}
+.state[data-state="InProgress"]::before,
+.state[data-state="UploadComplete"]::before {
+  background: var(--link);
+}
+.state[data-state="Failed"]::before {
+  background: var(--bad);
+}
+
 /* ---- tables ---- */
 table {
   width: 100%;
@@ -286,6 +521,13 @@ tbody tr:last-child td {
     margin-left: auto;
   }
   .layout > main {
+    padding-inline: 0.75rem;
+  }
+  .setup,
+  .field {
+    grid-template-columns: 1fr;
+  }
+  .actionbar {
     padding-inline: 0.75rem;
   }
   .hide-narrow {

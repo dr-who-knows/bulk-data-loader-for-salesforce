@@ -152,8 +152,8 @@ export function toLine(values: string[]): string {
 export interface FileSummary {
   delimiter: string;
   header: string[];
-  /** First data row, shown next to the mapping. */
-  sample: string[];
+  /** The first two data rows, shown next to the mapping. */
+  sample: string[][];
   rows: number;
   /** Per column, how many cells hold #N/A. */
   naCounts: number[];
@@ -166,7 +166,7 @@ export async function inspectCsv(
 ): Promise<FileSummary> {
   const delimiter = detectDelimiter(await file.slice(0, 65_536).text());
   let header: string[] | undefined;
-  let sample: string[] = [];
+  const sample: string[][] = [];
   let naCounts: number[] = [];
   let rows = 0;
 
@@ -185,7 +185,7 @@ export async function inspectCsv(
         `Data row ${rows} has ${row.length} values, but the header has ${header.length}.`,
       );
     }
-    if (rows === 1) sample = row;
+    if (rows <= 2) sample.push(row);
     row.forEach((value, i) => {
       if (value === "#N/A") naCounts[i]!++;
     });

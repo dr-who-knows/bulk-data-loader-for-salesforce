@@ -10,6 +10,7 @@ export interface JobInfo {
   jobType: string;
   state: JobState;
   createdDate: string;
+  createdById: string;
   apiVersion: number;
   numberRecordsProcessed?: number;
   numberRecordsFailed?: number;

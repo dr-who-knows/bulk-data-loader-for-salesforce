@@ -251,42 +251,44 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
         </p>
       )}
       {list !== undefined && list.total > 0 && (
-        <table className="jobs">
-          <thead>
-            <tr>
-              <th>Job</th>
-              <th className="hide-narrow">Started</th>
-              <th>Status</th>
-              <th className="num">Succeeded</th>
-              <th className="num">Failed</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {list.jobs.map((job) => {
-              const processed = job.numberRecordsProcessed;
-              const failed = job.kind === "load" ? job.numberRecordsFailed : undefined;
-              return (
-                <tr key={job.id}>
-                  <td title={job.id}>
-                    <strong>{jobTitle(job)}</strong>
-                  </td>
-                  <td className="hide-narrow">{formatWhen(job.createdDate)}</td>
-                  <td>
-                    <span className="state" data-state={job.state}>
-                      {STATUS[job.state]}
-                    </span>
-                  </td>
-                  <td className="num">
-                    {processed !== undefined && (processed - (failed ?? 0)).toLocaleString()}
-                  </td>
-                  <td className="num">{failed?.toLocaleString()}</td>
-                  <td>{actions(job)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="scroll">
+          <table className="jobs">
+            <thead>
+              <tr>
+                <th>Job</th>
+                <th className="hide-narrow">Started</th>
+                <th>Status</th>
+                <th className="num">Succeeded</th>
+                <th className="num">Failed</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.jobs.map((job) => {
+                const processed = job.numberRecordsProcessed;
+                const failed = job.kind === "load" ? job.numberRecordsFailed : undefined;
+                return (
+                  <tr key={job.id}>
+                    <td title={job.id}>
+                      <strong>{jobTitle(job)}</strong>
+                    </td>
+                    <td className="hide-narrow">{formatWhen(job.createdDate)}</td>
+                    <td>
+                      <span className="state" data-state={job.state}>
+                        {STATUS[job.state]}
+                      </span>
+                    </td>
+                    <td className="num">
+                      {processed !== undefined && (processed - (failed ?? 0)).toLocaleString()}
+                    </td>
+                    <td className="num">{failed?.toLocaleString()}</td>
+                    <td>{actions(job)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {list !== undefined && list.total > list.jobs.length && (
         <div className="row">

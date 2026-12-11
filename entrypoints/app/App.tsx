@@ -9,8 +9,14 @@ import type { Connection } from "../../src/salesforce/http";
 import { getOrg, latestApiPath, type Org } from "../../src/salesforce/org";
 import { getUser, type User } from "../../src/salesforce/user";
 import { applyPalette } from "../../src/settings/palettes";
-import { loadPreferences, type Preferences, savePreferences } from "../../src/settings/preferences";
+import {
+  loadPreferences,
+  type Preferences,
+  savePreferences,
+  TEXT_SIZES,
+} from "../../src/settings/preferences";
 import { SettingsPage } from "../../src/settings/SettingsPage";
+import { PelicanIcon } from "../../src/ui/PelicanIcon";
 
 const host = new URLSearchParams(location.search).get("host");
 const connection: Connection | null =
@@ -23,6 +29,10 @@ export function App() {
   const [preferences, setPreferences] = useState(loadPreferences);
 
   useEffect(() => applyPalette(preferences.palette), [preferences.palette]);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${TEXT_SIZES[preferences.textSize].px}px`;
+  }, [preferences.textSize]);
 
   function change(next: Preferences) {
     setPreferences(next);
@@ -67,7 +77,10 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
   return (
     <div className="layout" data-kind={org?.kind}>
       <aside>
-        <h1>Pelican</h1>
+        <h1>
+          <PelicanIcon />
+          Pelican <span>Data Loader</span>
+        </h1>
         {org && <OrgCard org={org} host={connection.host} user={user} />}
         <nav>
           {(Object.keys(PAGES) as Page[]).map((key) => (
@@ -99,7 +112,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
                 onNewLoad={(initial) => setLoad(({ number }) => ({ number: number + 1, initial }))}
               />
             </section>
-            <section hidden={page !== "export"}>
+            <section className="export" hidden={page !== "export"}>
               <ExportPage
                 connection={connection}
                 apiPath={org.apiPath}

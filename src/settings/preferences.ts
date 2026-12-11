@@ -3,12 +3,25 @@ import { PALETTES, type PaletteName } from "./palettes";
 /** How a Query API export writes the records of a subquery. */
 export type ChildRows = "row-per-child" | "row-per-parent";
 
+/** The base size, in pixels, that everything on screen is measured in. */
+export const TEXT_SIZES = {
+  small: { label: "Small", px: 12 },
+  medium: { label: "Medium", px: 14 },
+  large: { label: "Large", px: 16 },
+};
+export type TextSize = keyof typeof TEXT_SIZES;
+
 export interface Preferences {
   palette: PaletteName;
+  textSize: TextSize;
   childRows: ChildRows;
 }
 
-export const DEFAULTS: Preferences = { palette: "cloud", childRows: "row-per-child" };
+export const DEFAULTS: Preferences = {
+  palette: "cloud",
+  textSize: "medium",
+  childRows: "row-per-child",
+};
 
 const KEY = "preferences";
 
@@ -22,6 +35,7 @@ export function loadPreferences(storage: Pick<Storage, "getItem"> = localStorage
   }
   return {
     palette: Object.hasOwn(PALETTES, saved.palette ?? "") ? saved.palette! : DEFAULTS.palette,
+    textSize: Object.hasOwn(TEXT_SIZES, saved.textSize ?? "") ? saved.textSize! : DEFAULTS.textSize,
     childRows: saved.childRows === "row-per-parent" ? "row-per-parent" : DEFAULTS.childRows,
   };
 }

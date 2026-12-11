@@ -4,6 +4,8 @@
   font: 14px/1.45 system-ui, sans-serif;
 }
 body {
+  /* Chrome shrinks the text of extension pages to 75% unless the page says otherwise. */
+  font: inherit;
   margin: 0;
   background: var(--page);
   color: var(--ink);
@@ -14,6 +16,10 @@ body {
 * {
   box-sizing: border-box;
 }
+/* No elastic bounce at the ends of a scroll: it drags the side menu along. */
+html {
+  overscroll-behavior: none;
+}
 [hidden] {
   display: none !important;
 }
@@ -21,7 +27,7 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 1.07rem;
 }
 button,
 input,
@@ -115,9 +121,24 @@ aside {
   color: var(--nav-ink);
   border-right: 1px solid var(--line);
 }
+/* The icon and "Pelican" in the first row, "Data Loader" under the name. */
 aside h1 {
-  font-size: 17px;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  column-gap: 0.5rem;
+  font-size: 1.2rem;
+  line-height: 1.25;
   padding: 0 0.5rem;
+}
+aside h1 svg {
+  font-size: 1.75rem;
+}
+aside h1 span {
+  grid-column: 2;
+  font-size: 0.93rem;
+  font-weight: 500;
 }
 .org {
   display: grid;
@@ -129,8 +150,11 @@ aside h1 {
   overflow-wrap: anywhere;
 }
 aside nav {
-  display: grid;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+  margin-top: 1rem;
 }
 aside nav button {
   text-align: left;
@@ -143,6 +167,10 @@ aside nav button {
 aside nav button:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
+/* Settings, the last one, sits at the bottom of the side menu. */
+aside nav button:last-child {
+  margin-top: auto;
+}
 aside nav button[aria-current] {
   background: color-mix(in srgb, currentColor 13%, transparent);
   font-weight: 700;
@@ -151,13 +179,16 @@ aside :focus-visible {
   outline-color: var(--nav-ink);
 }
 .layout > main {
+  display: flex;
+  flex-direction: column;
   border-top: 4px solid var(--org, var(--line));
   padding: 1.25rem 1.5rem 9rem;
 }
 main section:not([hidden]) {
   display: grid;
+  /* Keeps a wide table from stretching the page: it scrolls inside its own box. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
-  max-width: 70rem;
 }
 .welcome {
   max-width: 32rem;
@@ -186,7 +217,7 @@ legend {
   float: left;
   width: 100%;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 1.07rem;
   margin-bottom: 0.75rem;
 }
 .row {
@@ -204,7 +235,7 @@ legend {
 .mono,
 textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
+  font-size: 0.93rem;
 }
 .error {
   color: var(--bad);
@@ -234,9 +265,11 @@ label.choice {
   clear: both;
   padding: 0.3rem 0;
 }
+.choice .name {
+  min-width: 6rem;
+}
 .swatches {
   display: inline-flex;
-  margin-left: auto;
   border: 1px solid var(--line);
 }
 .swatches i {
@@ -256,7 +289,7 @@ label.choice {
   margin-bottom: 0;
 }
 .big {
-  font-size: 24px;
+  font-size: 1.7rem;
   font-weight: 700;
 }
 summary {
@@ -381,6 +414,9 @@ summary {
 .mapping th:last-child {
   width: 45%;
 }
+.mapping td:first-child {
+  overflow-wrap: anywhere;
+}
 .mapping .sample {
   max-width: 18rem;
   overflow-wrap: anywhere;
@@ -388,7 +424,7 @@ summary {
 /* A column of its own for suggestions keeps every box the same width. */
 .field {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 13rem;
+  grid-template-columns: minmax(0, 1fr) 16rem;
   align-items: center;
   gap: 0.5rem;
 }
@@ -397,7 +433,7 @@ summary {
   text-align: left;
 }
 .code {
-  font-size: 11px;
+  font-size: 0.8rem;
 }
 tr.unsent td:first-child {
   box-shadow: inset 3px 0 var(--unsent);
@@ -445,11 +481,27 @@ tr.unsent input {
 }
 
 /* ---- export ---- */
+/* The preview takes the height left in the window. */
+.layout > main:has(> .export:not([hidden])) {
+  padding-bottom: 1.25rem;
+}
+main section.export:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.results:has(> .preview) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* In a short window the page scrolls instead of squeezing the table away. */
+  min-height: 20rem;
+}
 .export-bar {
   margin-top: 0.75rem;
 }
 kbd {
-  font: 12px system-ui, sans-serif;
+  font: 0.86rem system-ui, sans-serif;
   border: 1px solid var(--line);
   border-bottom-width: 2px;
   border-radius: 4px;
@@ -460,7 +512,10 @@ kbd {
   overflow-wrap: anywhere;
 }
 .preview {
-  max-height: 60vh;
+  flex: 1;
+  min-height: 0;
+  /* Its rows must not make the page taller: it scrolls them itself. */
+  contain: size;
   overflow: auto;
 }
 .preview th {
@@ -536,7 +591,8 @@ tbody tr:last-child td {
 @media (max-width: 52rem) {
   .layout {
     --side: 0rem;
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
   aside {
     position: static;
@@ -548,8 +604,10 @@ tbody tr:last-child td {
     border-right: 0;
   }
   aside nav {
-    display: flex;
+    flex: none;
+    flex-direction: row;
     flex-wrap: wrap;
+    margin-top: 0;
   }
   .org {
     margin-left: auto;

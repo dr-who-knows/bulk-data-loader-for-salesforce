@@ -1,5 +1,5 @@
 import { PALETTES, type PaletteName } from "./palettes";
-import type { ChildRows, Preferences } from "./preferences";
+import { type ChildRows, type Preferences, TEXT_SIZES, type TextSize } from "./preferences";
 
 const CHILD_ROWS: Record<ChildRows, [label: string, example: string]> = {
   "row-per-child": ["One row per child record", "Acme, Smith / Acme, Jones"],
@@ -26,7 +26,7 @@ export function SettingsPage({ preferences, onChange }: Props) {
                 checked={preferences.palette === name}
                 onChange={() => onChange({ ...preferences, palette: name })}
               />
-              {label}
+              <span className="name">{label}</span>
               <span className="swatches" aria-hidden="true">
                 {[colours.nav, colours.page, colours.accent, colours.production].map(([light], i) => (
                   <i key={i} style={{ background: light }} />
@@ -35,6 +35,20 @@ export function SettingsPage({ preferences, onChange }: Props) {
             </label>
           );
         })}
+      </fieldset>
+      <fieldset className="card">
+        <legend>Text size</legend>
+        {(Object.keys(TEXT_SIZES) as TextSize[]).map((size) => (
+          <label key={size} className="choice">
+            <input
+              type="radio"
+              name="textSize"
+              checked={preferences.textSize === size}
+              onChange={() => onChange({ ...preferences, textSize: size })}
+            />
+            {TEXT_SIZES[size].label}
+          </label>
+        ))}
       </fieldset>
       <fieldset className="card">
         <legend>Subquery results in a Query API export</legend>

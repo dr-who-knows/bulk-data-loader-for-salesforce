@@ -62,16 +62,17 @@ describe("preferences", () => {
   it("keeps what was saved", () => {
     let saved = "";
     savePreferences(
-      { palette: "pelican", childRows: "row-per-parent" },
+      { palette: "pelican", textSize: "large", childRows: "row-per-parent" },
       { setItem: (_, value) => (saved = value) },
     );
     expect(loadPreferences(holding(saved))).toEqual({
       palette: "pelican",
+      textSize: "large",
       childRows: "row-per-parent",
     });
   });
 
-  it.each([null, "not json", "null", '{"palette":"toString","childRows":"x"}'])(
+  it.each([null, "not json", "null", '{"palette":"toString","textSize":"huge","childRows":"x"}'])(
     "falls back to the defaults for %s",
     (value) => expect(loadPreferences(holding(value))).toEqual(DEFAULTS),
   );

@@ -20,7 +20,10 @@ export default defineConfig({
     incognito: "split",
     // For the Download menu, which Chrome positions by its button from this version.
     minimum_chrome_version: "133",
-    action: { default_title: "Open Pelican Data Loader" },
+    action: {
+      default_title: "Open Pelican Data Loader",
+      default_icon: { 16: "icon/16.png", 32: "icon/32.png" },
+    },
     ...(mode === "production" && { content_security_policy: { extension_pages: csp } }),
   }),
 });

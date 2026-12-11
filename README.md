@@ -8,7 +8,7 @@ login you already have in your browser.
 - **Export:** SOQL with highlighting and suggestions, a preview with Cmd/Ctrl+Enter, and a CSV
   file written through the Bulk API or the Query API.
 - **Jobs:** follow, abort and download the results of Bulk API jobs.
-- **Settings:** four colour palettes, and how subquery results become rows.
+- **Settings:** four colour palettes, text size, and how subquery results become rows.
 
 **Status:** early development, not in the Chrome Web Store yet.
 

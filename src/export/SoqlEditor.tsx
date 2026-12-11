@@ -96,8 +96,8 @@ const theme = EditorView.theme({
   "&.cm-focused": { outline: "2px solid var(--link)", outlineOffset: "1px" },
   ".cm-scroller": {
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-    fontSize: "13px",
-    lineHeight: "20px",
+    fontSize: "0.93rem",
+    lineHeight: "1.55",
     maxHeight: "40vh",
   },
   ".cm-content": { padding: "8px 4px", minHeight: "8rem", caretColor: "var(--ink)" },
@@ -113,7 +113,7 @@ const theme = EditorView.theme({
     boxShadow: "0 8px 24px #0004",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul": { maxHeight: "15rem", minWidth: "18rem" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 8px", lineHeight: "20px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 8px", lineHeight: "1.55" },
   ".cm-tooltip-autocomplete ul li[aria-selected]": {
     background: "var(--accent)",
     color: "var(--on-accent)",

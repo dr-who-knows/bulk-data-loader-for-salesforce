@@ -264,7 +264,7 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
 function PreviewTable({ preview, stale }: { preview: Preview; stale: boolean }) {
   const { total, rows, header, partial, childrenCut, countOnly } = preview;
   return (
-    <div className="card">
+    <div className="card results">
       <p>
         <strong>
           {countOnly

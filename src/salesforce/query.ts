@@ -48,3 +48,35 @@ export function queryApi(connection: Connection, apiPath: string) {
 }
 
 export type QueryApi = ReturnType<typeof queryApi>;
+
+/** A row of a query result: field values, parent records and child result sets. */
+export type QueryRecord = Record<string, unknown>;
+
+/** One batch of Query API results, numbers kept as Salesforce wrote them. */
+export interface Batch {
+  totalSize: number;
+  done: boolean;
+  records: QueryRecord[];
+  nextRecordsUrl?: string;
+}
+
+export function parseBatch(text: string): Batch {
+  const batch = JSON.parse(text, (_key, value, context) =>
+    typeof value === "number" ? JSON.rawJSON(context.source) : value,
+  );
+  return { ...batch, totalSize: Number(batch.totalSize.rawJSON) };
+}
+
+/** The REST Query API: answers at once, at most 2,000 records at a time. */
+export function restQueryApi(connection: Connection, apiPath: string) {
+  const get = async (path: string): Promise<Batch> =>
+    parseBatch(await (await request(connection, path)).text());
+  return {
+    first: (query: string, includeDeleted: boolean) =>
+      get(`${apiPath}/${includeDeleted ? "queryAll" : "query"}?q=${encodeURIComponent(query)}`),
+    /** The batch after this one, from its `nextRecordsUrl`. */
+    more: get,
+  };
+}
+
+export type RestQueryApi = ReturnType<typeof restQueryApi>;

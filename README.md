@@ -1,14 +1,20 @@
 # Pelican Data Loader for Salesforce
 
-An open-source Chrome extension that loads CSV data into Salesforce with Bulk API 2.0,
-using the login you already have in your browser.
+An open-source Chrome extension that loads, deletes and exports Salesforce data, using the
+login you already have in your browser.
 
-**Status:** early development. Insert, update, upsert, delete and hard delete from a CSV file
-work, as do export with SOQL and job history. It is not in the Chrome Web Store yet.
+- **Load:** insert, update, upsert, delete and hard delete from a CSV file with Bulk API 2.0.
+  Columns are matched to fields, and failed rows are summed up by reason.
+- **Export:** SOQL with highlighting and suggestions, a preview with Cmd/Ctrl+Enter, and a CSV
+  file written through the Bulk API or the Query API.
+- **Jobs:** follow, abort and download the results of Bulk API jobs.
+- **Settings:** four colour palettes, and how subquery results become rows.
+
+**Status:** early development, not in the Chrome Web Store yet.
 
 ## Build and install
 
-Needs Node.js 24.
+Needs Node.js 24 and Chrome 133 or later.
 
 ```sh
 npm install

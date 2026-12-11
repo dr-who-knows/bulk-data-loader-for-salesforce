@@ -444,6 +444,40 @@ tr.unsent input {
   background: var(--bad);
 }
 
+/* ---- export ---- */
+.export-bar {
+  margin-top: 0.75rem;
+}
+kbd {
+  font: 12px system-ui, sans-serif;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 0.3rem;
+}
+.message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.preview {
+  max-height: 60vh;
+  overflow: auto;
+}
+.preview th {
+  position: sticky;
+  top: 0;
+}
+.preview th,
+.preview td {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview.stale {
+  opacity: 0.55;
+}
+
 /* ---- jobs ---- */
 .jobs {
   margin-block: 0.75rem;

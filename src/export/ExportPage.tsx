@@ -1,129 +1,310 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { plural } from "../load/operations";
 import type { Connection } from "../salesforce/http";
-import { queryApi, type QueryJob } from "../salesforce/query";
-import { saveCsvAs } from "../ui/saveCsv";
+import { queryApi, restQueryApi } from "../salesforce/query";
+import { schemaCache } from "../salesforce/schema";
+import type { ChildRows } from "../settings/preferences";
+import { pickCsv, writeCsv } from "../ui/saveCsv";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
-import { countMismatch, resultPages, runQuery } from "./run";
+import { hasMoreChildren, headers, shapeOf, toRows } from "./rows";
+import { countMismatch, queryPages, resultPages, runQuery } from "./run";
+import { bulkBlockers, fromName, parse, selectList } from "./soql";
+import { SoqlEditor } from "./SoqlEditor";
 
-interface Saved {
-  file: string;
-  records: number;
+const PREVIEW_ROWS = 2000;
+const APIS = {
+  bulk: { label: "Bulk", hint: "For large exports. Runs as a job, listed under Jobs." },
+  query: {
+    label: "Query",
+    hint: "Runs any query. Uses one API call for each 2,000 records or fewer. No job.",
+  },
+};
+type Api = keyof typeof APIS;
+
+interface Preview {
+  /** What was asked, to tell when the results no longer match the screen. */
+  query: string;
+  includeDeleted: boolean;
+  total: number;
+  countOnly: boolean;
+  header: string[];
+  rows: string[][];
+  /** There are more rows than shown. */
+  partial: boolean;
+  /** Some records have more child records than were fetched. */
+  childrenCut: boolean;
 }
 
-export function ExportPage({ connection, apiPath }: { connection: Connection; apiPath: string }) {
-  const api = useMemo(() => queryApi(connection, apiPath), [connection, apiPath]);
+interface Outcome {
+  saved?: string;
+  error?: string;
+}
+
+interface Props {
+  connection: Connection;
+  apiPath: string;
+  childRows: ChildRows;
+}
+
+export function ExportPage({ connection, apiPath, childRows }: Props) {
+  const bulk = useMemo(() => queryApi(connection, apiPath), [connection, apiPath]);
+  const rest = useMemo(() => restQueryApi(connection, apiPath), [connection, apiPath]);
+  const schema = useMemo(() => schemaCache(connection, apiPath), [connection, apiPath]);
+
   const [query, setQuery] = useState("");
   const [includeDeleted, setIncludeDeleted] = useState(false);
-  const [job, setJob] = useState<QueryJob>();
-  const [running, setRunning] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [written, setWritten] = useState(0);
-  const [saved, setSaved] = useState<Saved>();
-  const [error, setError] = useState("");
+  const [api, setApi] = useState<Api>("bulk");
+  const [blockers, setBlockers] = useState<string[]>([]);
+  const [preview, setPreview] = useState<Preview>();
+  const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  /** What the export is doing; "" when it is not running. */
+  const [status, setStatus] = useState("");
+  const [outcome, setOutcome] = useState<Outcome>({});
+  /** A finished query waiting for a click that lets Chrome write the file. */
+  const [held, setHeld] = useState<{ file: string; save: () => Promise<void> }>();
 
-  useLeaveWarning(saving);
+  const busy = status !== "";
+  useLeaveWarning(busy || held !== undefined);
 
-  const complete = job?.state === "JobComplete";
-  const expected = job?.numberRecordsProcessed;
-  const mismatch = saved && countMismatch(expected, saved.records);
+  const text = query.trim();
+  const countOnly = useMemo(() => selectList(text).some((item) => item.kind === "count"), [text]);
 
-  /** Results on screen always belong to the query on screen, so an edit clears them. */
-  function clear() {
-    setJob(undefined);
-    setSaved(undefined);
-    setError("");
-  }
+  useEffect(() => {
+    let current = true;
+    const name = fromName(parse(text));
+    // The fields are only needed to spot compound ones, so a failure here stays quiet.
+    (name ? schema.describe(name).catch(() => undefined) : Promise.resolve(undefined)).then(
+      (object) => current && setBlockers(text ? bulkBlockers(text, object?.fields) : []),
+    );
+    return () => {
+      current = false;
+    };
+  }, [schema, text]);
 
-  async function run(event: FormEvent) {
-    event.preventDefault();
-    clear();
-    setRunning(true);
+  const blocked = api === "bulk" && blockers.length > 0;
+
+  async function runPreview(asked: string) {
+    const text = asked.trim();
+    if (!text || previewing) return;
+    setPreviewing(true);
+    setPreviewError("");
     try {
-      await runQuery(api, query.trim(), includeDeleted, { onUpdate: setJob });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setRunning(false);
-  }
-
-  async function save() {
-    setSaved(undefined);
-    setError("");
-    try {
-      let records = 0;
-      const pages = resultPages(api, job!.id, (count) => setWritten((records += count)));
-      const file = await saveCsvAs(`${job!.object}-export.csv`, pages, () => {
-        setSaving(true);
-        setWritten(0);
+      // Only ever the first batch.
+      const batch = await rest.first(text, includeDeleted);
+      const shape = shapeOf(selectList(text), batch.records);
+      const rows = batch.records.flatMap((record) => toRows(record, shape, childRows));
+      setPreview({
+        query: text,
+        includeDeleted,
+        total: batch.totalSize,
+        countOnly: selectList(text).some((item) => item.kind === "count"),
+        header: headers(shape, childRows),
+        rows: rows.slice(0, PREVIEW_ROWS),
+        partial: !batch.done || rows.length > PREVIEW_ROWS,
+        childrenCut: batch.records.some((record) => hasMoreChildren(record, shape)),
       });
-      if (file) setSaved({ file, records });
     } catch (e) {
-      setError((e as Error).message);
+      setPreview(undefined);
+      setPreviewError((e as Error).message);
     }
-    setSaving(false);
+    setPreviewing(false);
   }
+
+  /** Run one step of an export, showing what went wrong. */
+  async function step(action: () => Promise<void>) {
+    try {
+      await action();
+    } catch (e) {
+      setOutcome({ error: (e as Error).message });
+    }
+    setStatus("");
+  }
+
+  function exportCsv() {
+    setOutcome({});
+    setHeld(undefined);
+    step(async () => {
+      const name = fromName(parse(text)) ?? "query";
+      // Asked first: the click that allows it will be long gone after the query.
+      const file = await pickCsv(`${name}-export.csv`);
+      if (!file) return;
+      setStatus("Running the query in Salesforce…");
+
+      let records = 0;
+      let expected: number | undefined;
+      const count = (more: number) => {
+        records += more;
+        const of = expected === undefined ? "" : ` of ${expected.toLocaleString()}`;
+        setStatus(`Saving… ${records.toLocaleString()}${of} records. Keep this tab open.`);
+      };
+
+      let pages: () => AsyncIterable<Response>;
+      if (api === "bulk") {
+        const job = await runQuery(bulk, text, includeDeleted, {
+          onUpdate: ({ state, numberRecordsProcessed = 0 }) =>
+            setStatus(
+              `Running the query in Salesforce… ${state}, ` +
+                `${numberRecordsProcessed.toLocaleString()} records so far`,
+            ),
+        });
+        if (job.state !== "JobComplete") {
+          throw new Error(`The query ended as ${job.state}. ${job.errorMessage ?? ""}`);
+        }
+        expected = job.numberRecordsProcessed;
+        pages = () => resultPages(bulk, job.id, count);
+      } else {
+        pages = () =>
+          queryPages(rest, text, includeDeleted, childRows, {
+            onTotal: (total) => (expected = total),
+            onRecords: count,
+          });
+      }
+
+      const write = async () => {
+        records = 0;
+        await writeCsv(file, pages());
+        setHeld(undefined);
+        const saved = `Saved ${plural(records, "record")} to ${file.name}`;
+        setOutcome({ saved, error: countMismatch(expected, records) });
+      };
+      try {
+        await write();
+      } catch (error) {
+        const { name } = error as Error;
+        if (name !== "NotAllowedError" && name !== "SecurityError") throw error;
+        const permitted = file as { requestPermission?: (o: object) => Promise<unknown> };
+        setHeld({
+          file: file.name,
+          save: async () => {
+            await permitted.requestPermission?.({ mode: "readwrite" });
+            await write();
+          },
+        });
+      }
+    });
+  }
+
+  const stale =
+    preview !== undefined &&
+    (preview.query !== text || preview.includeDeleted !== includeDeleted);
 
   return (
     <>
-      <form onSubmit={run}>
-        <fieldset disabled={running || saving}>
-          <label className="query">
-            SOQL query
-            <textarea
-              rows={6}
-              spellCheck={false}
-              value={query}
-              placeholder="SELECT Id, Name FROM Account"
-              onChange={(e) => {
-                setQuery(e.target.value);
-                clear();
-              }}
-            />
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={includeDeleted}
-              onChange={(e) => {
-                setIncludeDeleted(e.target.checked);
-                clear();
-              }}
-            />
-            Include deleted and archived records
-          </label>
-          <button disabled={!query.trim()}>Run query</button>
-        </fieldset>
-      </form>
-
-      {running && (
-        <p>
-          Running the query in Salesforce…
-          {job && ` ${job.state}, ${(expected ?? 0).toLocaleString()} records so far`}
-        </p>
-      )}
-      {job && !running && !complete && (
-        <p className="error">
-          The query ended as {job.state}. {job.errorMessage}
-        </p>
-      )}
-      {complete && (
-        <section>
-          <p>
-            <strong>{(expected ?? 0).toLocaleString()} records</strong> ready.
+      <div className="card">
+        <SoqlEditor schema={schema} onChange={setQuery} onPreview={runPreview} />
+        <div className="row spread export-bar">
+          <div className="row">
+            <span className="muted">API</span>
+            <div className="segmented" role="group" aria-label="API">
+              {(Object.keys(APIS) as Api[]).map((key) => (
+                <button key={key} aria-pressed={api === key} onClick={() => setApi(key)}>
+                  {APIS[key].label}
+                </button>
+              ))}
+            </div>
+            <label className="check muted">
+              <input
+                type="checkbox"
+                checked={includeDeleted}
+                onChange={(e) => setIncludeDeleted(e.target.checked)}
+              />
+              Include deleted and archived records
+            </label>
+          </div>
+          <div className="row">
+            <span className="muted">
+              <kbd>{navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl"}</kbd> <kbd>Enter</kbd> to
+              preview
+            </span>
+            <button disabled={!text || previewing} onClick={() => runPreview(query)}>
+              Preview
+            </button>
+            <button
+              className="primary"
+              disabled={!text || busy || blocked || countOnly}
+              onClick={exportCsv}
+            >
+              Export to CSV
+            </button>
+          </div>
+        </div>
+        <p className="muted">{APIS[api].hint}</p>
+        {blocked && (
+          <p className="note">
+            The Bulk API cannot run {blockers.join(", ")}.{" "}
+            <button className="link" onClick={() => setApi("query")}>
+              Use the Query API
+            </button>
           </p>
-          <button onClick={save} disabled={saving}>
-            Save as CSV
-          </button>
-          {saving && <p>Saving… {written.toLocaleString()} records. Keep this tab open.</p>}
-          {saved && (
-            <p>
-              Saved {saved.records.toLocaleString()} records to {saved.file}
-            </p>
-          )}
-          {mismatch && <p className="error">{mismatch}</p>}
-        </section>
-      )}
-      {error && <p className="error">{error}</p>}
+        )}
+        {countOnly && (
+          <p className="note">COUNT() returns only a number, so there is nothing to export.</p>
+        )}
+        {status && <p role="status">{status}</p>}
+        {held && (
+          <p className="note">
+            Chrome needs a click before it writes {held.file}.{" "}
+            <button disabled={busy} onClick={() => step(held.save)}>
+              Save
+            </button>
+          </p>
+        )}
+        {outcome.saved && <p role="status">{outcome.saved}</p>}
+        {outcome.error && <p className="error message">{outcome.error}</p>}
+      </div>
+
+      {previewing && <p className="muted">Previewing…</p>}
+      {previewError && <p className="error message">{previewError}</p>}
+      {preview && <PreviewTable preview={preview} stale={stale} />}
     </>
+  );
+}
+
+function PreviewTable({ preview, stale }: { preview: Preview; stale: boolean }) {
+  const { total, rows, header, partial, childrenCut, countOnly } = preview;
+  return (
+    <div className="card">
+      <p>
+        <strong>
+          {countOnly
+            ? `COUNT() is ${total.toLocaleString()}.`
+            : `${plural(total, "record")} ${total === 1 ? "matches" : "match"}.`}
+        </strong>{" "}
+        {partial && (
+          <span className="muted">Showing the first {plural(rows.length, "row")}.</span>
+        )}{" "}
+        {childrenCut && (
+          <span className="muted">
+            Some records have more child records; an export includes them all.
+          </span>
+        )}{" "}
+        {stale && <span className="warning">The query has changed since this preview.</span>}
+      </p>
+      {!countOnly && rows.length > 0 && (
+        <div className={stale ? "preview stale" : "preview"}>
+          <table>
+            <thead>
+              <tr>
+                {header.map((name, i) => (
+                  <th key={i}>{name}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr key={i}>
+                  {row.map((value, j) => (
+                    <td key={j} title={value}>
+                      {value}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

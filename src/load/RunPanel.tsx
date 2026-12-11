@@ -3,7 +3,7 @@ import type { IngestApi, Operation, ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
 import { saveCsvAs } from "../ui/saveCsv";
 import { type Failures, groupFailures } from "./failures";
-import { OPERATIONS, plural } from "./operations";
+import { isDeletion, OPERATIONS, plural } from "./operations";
 import { type JobRun, type LoadResult, unsentNotice } from "./run";
 
 interface Props {
@@ -59,7 +59,7 @@ export function RunPanel(props: Props) {
     <>
       <div className="card row spread">
         <span>
-          {label} {operation.endsWith("elete") ? "from" : "into"} <strong>{object}</strong> from{" "}
+          {label} {isDeletion(operation) ? "in" : "into"} <strong>{object}</strong> from{" "}
           <strong>{props.fileName}</strong>
         </span>
         {result && (

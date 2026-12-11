@@ -100,7 +100,11 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
               />
             </section>
             <section hidden={page !== "export"}>
-              <ExportPage connection={connection} apiPath={org.apiPath} />
+              <ExportPage
+                connection={connection}
+                apiPath={org.apiPath}
+                childRows={preferences.childRows}
+              />
             </section>
             <section hidden={page !== "jobs"}>
               <JobsPage

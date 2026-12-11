@@ -6,6 +6,7 @@ export interface SObject {
   createable: boolean;
   updateable: boolean;
   deletable: boolean;
+  queryable: boolean;
   /** The first three characters of the object's record IDs. */
   keyPrefix: string | null;
 }
@@ -13,6 +14,8 @@ export interface SObject {
 export interface Field {
   name: string;
   label: string;
+  /** "string", "date", "boolean", "address" and so on. */
+  type: string;
   createable: boolean;
   updateable: boolean;
   externalId: boolean;
@@ -21,17 +24,27 @@ export interface Field {
   referenceTo: string[];
 }
 
-export async function listObjects(connection: Connection, apiPath: string): Promise<SObject[]> {
-  const response = await request(connection, `${apiPath}/sobjects`);
-  const { sobjects } = await response.json();
-  return (sobjects as SObject[]).filter((o) => o.createable || o.updateable || o.deletable);
+export interface ChildRelationship {
+  /** The name a subquery reads from; null when it cannot be queried that way. */
+  relationshipName: string | null;
+  childSObject: string;
 }
 
-export async function describeFields(
+export interface ObjectDescribe {
+  fields: Field[];
+  childRelationships: ChildRelationship[];
+}
+
+export async function listObjects(connection: Connection, apiPath: string): Promise<SObject[]> {
+  const response = await request(connection, `${apiPath}/sobjects`);
+  return (await response.json()).sobjects;
+}
+
+export async function describeObject(
   connection: Connection,
   apiPath: string,
   object: string,
-): Promise<Field[]> {
+): Promise<ObjectDescribe> {
   const response = await request(connection, `${apiPath}/sobjects/${object}/describe`);
-  return (await response.json()).fields;
+  return response.json();
 }

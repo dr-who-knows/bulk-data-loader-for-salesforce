@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { describeFields, type Field, listObjects, type SObject } from "../salesforce/describe";
+import { describeObject, type Field, listObjects, type SObject } from "../salesforce/describe";
 import type { Connection } from "../salesforce/http";
 import { ingestApi, type JobSpec, type Operation } from "../salesforce/ingest";
 import type { Org } from "../salesforce/org";
@@ -79,8 +79,8 @@ export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad 
     setFields(undefined);
     if (!object) return;
     let current = true;
-    describeFields(connection, apiPath, object).then(
-      (list) => current && setFields(list),
+    describeObject(connection, apiPath, object).then(
+      (described) => current && setFields(described.fields),
       (e: Error) => current && setError(e.message),
     );
     return () => {
@@ -203,9 +203,9 @@ export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad 
   const wrong = (text: string): Note => ({ tone: "error", text });
   if (!object) blocker = missing("Choose an object.");
   else if (!file) blocker = missing("Choose a CSV file.");
-  else if (!summary) {
-    blocker = error ? wrong("The file cannot be used.") : missing(`Checking the file… ${checked.toLocaleString()} rows`);
-  } else if (summary.rows === 0) blocker = wrong("The file has a header but no rows.");
+  else if (!summary && error) blocker = wrong("The file cannot be used.");
+  else if (!summary) blocker = missing(`Checking the file… ${checked.toLocaleString()} rows`);
+  else if (summary.rows === 0) blocker = wrong("The file has a header but no rows.");
   else if (!plan) blocker = missing(`Reading the fields of ${object}…`);
   else if (plan.problems.length) blocker = wrong(plan.problems.join(" "));
   else if (isDelete && idProblem !== "") {

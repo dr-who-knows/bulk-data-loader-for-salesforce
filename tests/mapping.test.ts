@@ -10,6 +10,7 @@ import {
 import type { Field } from "../src/salesforce/describe";
 
 const field = (name: string, extra: Partial<Field> = {}): Field => ({
+  type: "string",
   name,
   label: name,
   createable: true,

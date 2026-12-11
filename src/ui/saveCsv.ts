@@ -1,3 +1,22 @@
+/** Ask where to save. Must be called directly from a click; undefined if the user closed it. */
+export async function pickCsv(suggestedName: string): Promise<FileSystemFileHandle | undefined> {
+  const picker = (window as unknown as { showSaveFilePicker: SavePicker }).showSaveFilePicker;
+  try {
+    return await picker({
+      suggestedName,
+      types: [{ description: "CSV", accept: { "text/csv": [".csv"] } }],
+    });
+  } catch (error) {
+    if ((error as Error).name !== "AbortError") throw error;
+  }
+}
+
+type SavePicker = (options: object) => Promise<FileSystemFileHandle>;
+
+export async function writeCsv(handle: FileSystemFileHandle, parts: AsyncIterable<Response>) {
+  await writeCsvParts(await handle.createWritable(), parts);
+}
+
 /**
  * Ask where to save, then stream there. Must be called directly from a click.
  * Returns the file name, or undefined if the user closed the picker.
@@ -7,27 +26,12 @@ export async function saveCsvAs(
   parts: AsyncIterable<Response>,
   onStart: () => void,
 ): Promise<string | undefined> {
-  let handle: FileSystemFileHandle;
-  try {
-    handle = await pickCsvFile(suggestedName);
-  } catch (error) {
-    if ((error as Error).name === "AbortError") return;
-    throw error;
-  }
+  const handle = await pickCsv(suggestedName);
+  if (!handle) return;
   onStart();
-  await writeCsvParts(await handle.createWritable(), parts);
+  await writeCsv(handle, parts);
   return handle.name;
 }
-
-function pickCsvFile(suggestedName: string): Promise<FileSystemFileHandle> {
-  const picker = (window as unknown as { showSaveFilePicker: SavePicker }).showSaveFilePicker;
-  return picker({
-    suggestedName,
-    types: [{ description: "CSV", accept: { "text/csv": [".csv"] } }],
-  });
-}
-
-type SavePicker = (options: object) => Promise<FileSystemFileHandle>;
 
 /**
  * Stream several CSV responses with the same header into one file, keeping only

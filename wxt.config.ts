@@ -18,6 +18,8 @@ export default defineConfig({
     permissions: ["cookies", "activeTab"],
     host_permissions: ["https://*.salesforce.com/*"],
     incognito: "split",
+    // For the Download menu, which Chrome positions by its button from this version.
+    minimum_chrome_version: "133",
     action: { default_title: "Open Pelican Data Loader" },
     ...(mode === "production" && { content_security_policy: { extension_pages: csp } }),
   }),

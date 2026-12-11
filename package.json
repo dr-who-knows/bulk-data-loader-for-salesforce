@@ -13,6 +13,11 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "downshift": "^9.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

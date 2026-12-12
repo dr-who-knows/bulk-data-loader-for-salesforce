@@ -6,7 +6,9 @@ import type { ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
 import { saveCsvAs } from "../ui/saveCsv";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
-import { formatWhen, type HistoryJob, jobHistory, jobTitle, STATUS } from "./history";
+import { DatePicker } from "./DatePicker";
+import type { DayRange } from "./days";
+import { filterJobs, formatWhen, type HistoryJob, jobHistory, jobTitle, STATUS } from "./history";
 
 const PAGE = 25;
 const POLL_MS = 5000;
@@ -27,12 +29,18 @@ interface Props {
 
 export function JobsPage({ connection, apiPath, userId, active }: Props) {
   const history = useMemo(() => jobHistory(connection, apiPath), [connection, apiPath]);
-  const [list, setList] = useState<{ jobs: HistoryJob[]; total: number }>();
+  /** Every job, as last listed. */
+  const [all, setAll] = useState<HistoryJob[]>();
+  /** The rows of the table: matching jobs with their record counts. */
+  const [shown, setShown] = useState<HistoryJob[]>([]);
+  const [names, setNames] = useState(new Map<string, string>());
+  const [days, setDays] = useState<DayRange>();
   const [count, setCount] = useState(PAGE);
   const [kind, setKind] = useState<HistoryJob["kind"]>();
   const [onlyMine, setOnlyMine] = useState(true);
   const [refreshes, setRefreshes] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [listing, setListing] = useState(false);
+  const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -41,44 +49,62 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
 
   useLeaveWarning(saving);
 
+  // The list is read when the page is opened and on Refresh. Filters work on what was read.
   useEffect(() => {
     if (!active) return;
     let current = true;
-    setLoading(true);
-    history.latest(count, { kind, createdById }).then(
-      (latest) => {
+    setListing(true);
+    history.list().then(
+      (jobs) => {
         if (!current) return;
-        setList(latest);
-        setLoading(false);
+        setAll(jobs);
+        setListing(false);
+        // Without names the list is still of use, so a failure here stays quiet.
+        history.userNames(jobs).then(setNames, () => {});
       },
       (e: Error) => {
         if (!current) return;
         setError(e.message);
-        setLoading(false);
+        setListing(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [history, active, count, kind, createdById, refreshes]);
+  }, [history, active, refreshes]);
+
+  const matching = useMemo(
+    () => all && filterJobs(all, { kind, createdById, days }),
+    [all, kind, createdById, days],
+  );
+
+  useEffect(() => {
+    if (!matching) return;
+    let current = true;
+    setReading(true);
+    Promise.all(matching.slice(0, count).map(history.details)).then((jobs) => {
+      if (!current) return;
+      setShown(jobs);
+      setReading(false);
+    });
+    return () => {
+      current = false;
+    };
+  }, [history, matching, count]);
+
+  const loading = listing || reading;
 
   // While a listed job is running, ask about it again, and about it only.
   useEffect(() => {
-    const unfinished = list?.jobs.filter((job) => !isFinished(job)) ?? [];
+    const unfinished = shown.filter((job) => !isFinished(job));
     if (!active || !unfinished.length) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
       const latest = await Promise.all(unfinished.map(history.details));
-      setList(
-        (shown) =>
-          shown && {
-            ...shown,
-            jobs: shown.jobs.map((job) => latest.find((l) => l.id === job.id) ?? job),
-          },
-      );
+      setShown((jobs) => jobs.map((job) => latest.find((l) => l.id === job.id) ?? job));
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [history, active, list]);
+  }, [history, active, shown]);
 
   const refresh = () => {
     setError("");
@@ -234,6 +260,13 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
               Only mine
             </label>
           )}
+          <DatePicker
+            range={days}
+            onChange={(range) => {
+              setDays(range);
+              setCount(PAGE);
+            }}
+          />
         </div>
         <div className="row">
           <span className="muted">{loading ? "Loading…" : "Bulk API 2.0 jobs of the last 7 days"}</span>
@@ -245,17 +278,19 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
       {saving && <p>Saving… Keep this tab open.</p>}
       {message && <p>{message}</p>}
       {error && <p className="error">{error}</p>}
-      {list?.total === 0 && (
+      {matching?.length === 0 && (
         <p className="muted">
-          {createdById ? 'No jobs of yours. Untick "Only mine" to see everyone\'s.' : "No jobs."}
+          No {createdById ? "jobs of yours" : "jobs"}
+          {days && " on these days"}.{createdById && ' Untick "Only mine" to see everyone\'s.'}
         </p>
       )}
-      {list !== undefined && list.total > 0 && (
-        <div className="scroll">
-          <table className="jobs">
+      {!!matching?.length && shown.length > 0 && (
+        <div className="table-box jobs">
+          <table>
             <thead>
               <tr>
                 <th>Job</th>
+                <th className="hide-narrow">User</th>
                 <th className="hide-narrow">Started</th>
                 <th>Status</th>
                 <th className="num">Succeeded</th>
@@ -264,7 +299,7 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
               </tr>
             </thead>
             <tbody>
-              {list.jobs.map((job) => {
+              {shown.map((job) => {
                 const processed = job.numberRecordsProcessed;
                 const failed = job.kind === "load" ? job.numberRecordsFailed : undefined;
                 return (
@@ -272,6 +307,7 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
                     <td title={job.id}>
                       <strong>{jobTitle(job)}</strong>
                     </td>
+                    <td className="hide-narrow">{names.get(job.createdById)}</td>
                     <td className="hide-narrow">{formatWhen(job.createdDate)}</td>
                     <td>
                       <span className="state" data-state={job.state}>
@@ -290,13 +326,13 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
           </table>
         </div>
       )}
-      {list !== undefined && list.total > list.jobs.length && (
+      {shown.length > 0 && (matching?.length ?? 0) > shown.length && (
         <div className="row">
           <button disabled={loading} onClick={() => setCount((n) => n + PAGE)}>
             Show more
           </button>
           <span className="muted">
-            Showing {list.jobs.length} of {list.total.toLocaleString()}
+            Showing {shown.length} of {matching!.length.toLocaleString()}
           </span>
         </div>
       )}

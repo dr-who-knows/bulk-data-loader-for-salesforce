@@ -112,14 +112,14 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
                 onNewLoad={(initial) => setLoad(({ number }) => ({ number: number + 1, initial }))}
               />
             </section>
-            <section className="export" hidden={page !== "export"}>
+            <section className="fill" hidden={page !== "export"}>
               <ExportPage
                 connection={connection}
                 apiPath={org.apiPath}
                 childRows={preferences.childRows}
               />
             </section>
-            <section hidden={page !== "jobs"}>
+            <section className="fill" hidden={page !== "jobs"}>
               <JobsPage
                 connection={connection}
                 apiPath={org.apiPath}

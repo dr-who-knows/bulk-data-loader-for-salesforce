@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatWhen, type HistoryJob, jobHistory, jobTitle } from "../src/jobs/history";
+import { calendarDays, keptDays } from "../src/jobs/days";
+import { filterJobs, formatWhen, type HistoryJob, jobHistory, jobTitle } from "../src/jobs/history";
 
 const job = (id: string, jobType: string, createdDate: string) => ({
   id,
@@ -34,8 +35,8 @@ const base = "/services/data/v68.0/jobs";
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("latest", () => {
-  it("merges every page of both lists, newest first, with counts for those shown", async () => {
+describe("list", () => {
+  it("merges every page of both lists, newest first, without asking for counts", async () => {
     const calls = serve({
       [`${base}/ingest?jobType=V2Ingest`]: {
         done: false,
@@ -47,41 +48,94 @@ describe("latest", () => {
         records: [job("L2", "V2Ingest", "2026-12-03")],
       },
       [`${base}/query?jobType=V2Query`]: { done: true, records: [job("E1", "V2Query", "2026-12-02")] },
-      [`${base}/ingest/L2`]: { numberRecordsProcessed: 7 },
-      // E1's details are missing: it is still listed.
     });
 
-    const { jobs, total } = await history.latest(2);
-    expect(total).toBe(3);
-    expect(jobs.map((j) => [j.id, j.kind, j.numberRecordsProcessed])).toEqual([
-      ["L2", "load", 7],
-      ["E1", "export", undefined],
+    expect((await history.list()).map((j) => [j.id, j.kind])).toEqual([
+      ["L2", "load"],
+      ["E1", "export"],
+      ["L1", "load"],
     ]);
-    expect(calls).not.toContain(`GET ${base}/ingest/L1`);
+    expect(calls).toHaveLength(3);
+  });
+});
+
+describe("details", () => {
+  const load = (id: string, state: string) =>
+    ({ ...job(id, "V2Ingest", "2026-12-02"), kind: "load", state }) as HistoryJob;
+
+  it("reads a finished job once and a running one every time", async () => {
+    const calls = serve({
+      [`${base}/ingest/D1`]: { state: "JobComplete", numberRecordsProcessed: 7 },
+      [`${base}/ingest/R1`]: { state: "InProgress" },
+    });
+    for (let i = 0; i < 2; i++) {
+      expect((await history.details(load("D1", "InProgress"))).numberRecordsProcessed).toBe(7);
+      await history.details(load("R1", "InProgress"));
+    }
+    expect(calls.filter((c) => c.endsWith("D1"))).toHaveLength(1);
+    expect(calls.filter((c) => c.endsWith("R1"))).toHaveLength(2);
+  });
+
+  it("keeps a job whose counts cannot be read, and asks again", async () => {
+    const calls = serve({});
+    const missing = load("M1", "JobComplete");
+    expect(await history.details(missing)).toEqual(missing);
+    await history.details(missing);
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe("user names", () => {
+  it("asks only for users not yet known", async () => {
+    const soql = (ids: string) =>
+      `/services/data/v68.0/query?q=${encodeURIComponent(`SELECT Id, Name FROM User WHERE Id IN (${ids})`)}`;
+    const a = "005000000000001";
+    const b = "005000000000002";
+    const calls = serve({
+      [soql(`'${a}'`)]: { records: [{ Id: a, Name: "Ann" }] },
+      [soql(`'${b}'`)]: { records: [{ Id: b, Name: "Bo" }] },
+    });
+    const by = (createdById: string) => ({ createdById }) as HistoryJob;
+
+    await history.userNames([by(a), by(a)]);
+    const names = await history.userNames([by(a), by(b)]);
+    expect([...names.values()]).toEqual(["Ann", "Bo"]);
+    expect(calls).toHaveLength(2);
   });
 });
 
 describe("filtering", () => {
-  const by = (id: string, jobType: string, createdById: string) => ({
-    ...job(id, jobType, "2026-12-01"),
-    createdById,
+  const by = (id: string, kind: string, createdById: string, day: number) =>
+    ({ id, kind, createdById, createdDate: new Date(2026, 11, day, 23, 30).toISOString() }) as HistoryJob;
+  const jobs = [by("L1", "load", "me", 11), by("L2", "load", "other", 10), by("E1", "export", "me", 9)];
+  const ids = (filter: Parameters<typeof filterJobs>[1]) => filterJobs(jobs, filter).map((j) => j.id);
+
+  it("filters by kind and creator", () => {
+    expect(ids({})).toEqual(["L1", "L2", "E1"]);
+    expect(ids({ createdById: "me" })).toEqual(["L1", "E1"]);
+    expect(ids({ createdById: "me", kind: "load" })).toEqual(["L1"]);
+    expect(ids({ kind: "export" })).toEqual(["E1"]);
   });
 
-  it("filters by kind and creator before taking the newest", async () => {
-    serve({
-      [`${base}/ingest?jobType=V2Ingest`]: {
-        done: true,
-        records: [by("L1", "V2Ingest", "me"), by("L2", "V2Ingest", "other")],
-      },
-      [`${base}/query?jobType=V2Query`]: { done: true, records: [by("E1", "V2Query", "me")] },
-    });
-    const ids = async (filter: Parameters<typeof history.latest>[1]) =>
-      (await history.latest(25, filter)).jobs.map((j) => j.id);
+  it("filters by the local day a job was started, both ends included", () => {
+    expect(ids({ days: { from: "2026-12-10", to: "2026-12-10" } })).toEqual(["L2"]);
+    expect(ids({ days: { from: "2026-12-09", to: "2026-12-10" } })).toEqual(["L2", "E1"]);
+  });
+});
 
-    expect(await ids({})).toEqual(["L1", "L2", "E1"]);
-    expect(await ids({ createdById: "me" })).toEqual(["L1", "E1"]);
-    expect(await ids({ createdById: "me", kind: "load" })).toEqual(["L1"]);
-    expect(await ids({ kind: "export" })).toEqual(["E1"]);
+describe("calendar", () => {
+  it("lets the last 7 days be picked", () => {
+    expect(keptDays(new Date(2026, 11, 11, 15))).toEqual({ from: "2026-12-05", to: "2026-12-11" });
+  });
+
+  it("shows whole weeks of the month", () => {
+    const days = calendarDays(new Date(2026, 11, 11));
+    expect([days[0], days.at(-1), days.length]).toEqual(["2026-11-29", "2027-01-02", 35]);
+  });
+
+  it("reaches back a week when the days to pick start in the month before", () => {
+    // 1 November 2026 is a Sunday, so the month alone would start on it.
+    expect(calendarDays(new Date(2026, 10, 2))[0]).toBe("2026-10-25");
   });
 });
 

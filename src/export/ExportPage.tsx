@@ -264,7 +264,7 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
 function PreviewTable({ preview, stale }: { preview: Preview; stale: boolean }) {
   const { total, rows, header, partial, childrenCut, countOnly } = preview;
   return (
-    <div className="card results">
+    <div className="card">
       <p>
         <strong>
           {countOnly
@@ -282,7 +282,7 @@ function PreviewTable({ preview, stale }: { preview: Preview; stale: boolean }) 
         {stale && <span className="warning">The query has changed since this preview.</span>}
       </p>
       {!countOnly && rows.length > 0 && (
-        <div className={stale ? "preview stale" : "preview"}>
+        <div className={stale ? "table-box preview stale" : "table-box preview"}>
           <table>
             <thead>
               <tr>

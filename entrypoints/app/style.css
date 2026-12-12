@@ -374,6 +374,7 @@ summary {
   inset: auto;
   margin: 2px 0 0;
   position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
 }
 .menu[popover]:popover-open {
   display: grid;
@@ -481,22 +482,6 @@ tr.unsent input {
 }
 
 /* ---- export ---- */
-/* The preview takes the height left in the window. */
-.layout > main:has(> .export:not([hidden])) {
-  padding-bottom: 1.25rem;
-}
-main section.export:not([hidden]) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.results:has(> .preview) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  /* In a short window the page scrolls instead of squeezing the table away. */
-  min-height: 20rem;
-}
 .export-bar {
   margin-top: 0.75rem;
 }
@@ -511,17 +496,6 @@ kbd {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.preview {
-  flex: 1;
-  min-height: 0;
-  /* Its rows must not make the page taller: it scrolls them itself. */
-  contain: size;
-  overflow: auto;
-}
-.preview th {
-  position: sticky;
-  top: 0;
-}
 .preview th,
 .preview td {
   max-width: 24rem;
@@ -533,7 +507,62 @@ kbd {
   opacity: 0.55;
 }
 
+/* ---- a table that takes the height left in the window: export and jobs ---- */
+.layout > main:has(> .fill:not([hidden])) {
+  padding-bottom: 1.25rem;
+}
+main section.fill:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.card:has(> .table-box) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  /* In a short window the page scrolls instead of squeezing the table away. */
+  min-height: 20rem;
+}
+.table-box {
+  flex: 1;
+  min-height: 0;
+  /* Its rows must not make the page taller: it scrolls them itself. */
+  contain: size;
+  overflow: auto;
+}
+.table-box th {
+  position: sticky;
+  top: 0;
+}
+
 /* ---- jobs ---- */
+.menu.calendar[popover] {
+  position-area: bottom span-right;
+  padding: 0.6rem;
+}
+.menu.calendar:popover-open {
+  justify-items: center;
+  gap: 0.4rem;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 2.2rem);
+  gap: 2px;
+  text-align: center;
+}
+.days button {
+  border: 0;
+  padding: 0.3rem 0;
+  color: var(--ink);
+}
+.days button:disabled {
+  font-weight: 400;
+  color: var(--muted);
+}
+.days button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .jobs {
   margin-block: 0.75rem;
 }

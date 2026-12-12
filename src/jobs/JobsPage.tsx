@@ -8,21 +8,12 @@ import { JOB_COLUMNS, type JobColumn } from "../settings/preferences";
 import { saveCsvAs } from "../ui/saveCsv";
 import { Spinner } from "../ui/Spinner";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
+import { bulkVersion } from "./bulk";
 import { DatePicker } from "./DatePicker";
 import type { DayRange } from "./days";
-import {
-  bulkVersion,
-  filterJobs,
-  formatWhen,
-  type HistoryJob,
-  isClassic,
-  jobHistory,
-  jobTitle,
-  STATUS,
-} from "./history";
+import { filterJobs, formatWhen, type HistoryJob, jobHistory, jobTitle, STATUS } from "./history";
 
 const PAGE = 25;
-const POLL_MS = 5000;
 const KINDS = [
   [undefined, "All"],
   ["load", "Loads"],
@@ -65,9 +56,12 @@ interface Props {
   /** The list is read each time the page is opened. */
   active: boolean;
   columns: JobColumn[];
+  /** How often running jobs are asked about; 0 leaves it to Refresh. */
+  updateSeconds: number;
 }
 
-export function JobsPage({ connection, apiPath, userId, active, columns }: Props) {
+export function JobsPage(props: Props) {
+  const { connection, apiPath, userId, active, columns, updateSeconds } = props;
   const history = useMemo(() => jobHistory(connection, apiPath), [connection, apiPath]);
   /** Every job, as last listed. */
   const [all, setAll] = useState<HistoryJob[]>();
@@ -134,18 +128,20 @@ export function JobsPage({ connection, apiPath, userId, active, columns }: Props
 
   const loading = listing || reading;
 
-  // While a listed job is running, ask about it again, and about it only.
+  // If the user asked for it: while a listed job is running, ask about it again, and it only.
   useEffect(() => {
-    // A 1.0 job can stay "Open" for good, so it is only read again with the list.
-    const unfinished = shown.filter((job) => !isFinished(job) && !isClassic(job));
-    if (!active || !unfinished.length) return;
+    // A job whose state does not tell when it is finished could be asked about for good.
+    const unfinished = shown.filter(
+      (job) => !isFinished(job) && history.apiFor(job).stateShowsFinish,
+    );
+    if (!active || !updateSeconds || !unfinished.length) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
       const latest = await Promise.all(unfinished.map(history.details));
       setShown((jobs) => jobs.map((job) => latest.find((l) => l.id === job.id) ?? job));
-    }, POLL_MS);
+    }, updateSeconds * 1000);
     return () => clearInterval(timer);
-  }, [history, active, shown]);
+  }, [history, active, shown, updateSeconds]);
 
   const refresh = () => {
     setError("");
@@ -200,11 +196,13 @@ export function JobsPage({ connection, apiPath, userId, active, columns }: Props
 
   /** The result files a finished job offers. */
   function downloads(job: HistoryJob) {
+    const api = history.apiFor(job);
     if (job.kind === "export") {
-      return job.state === "JobComplete"
+      return api.exportResults && job.state === "JobComplete"
         ? [{ label: "Records", save: () => saveExport(job) }]
         : [];
     }
+    if (!api.loadResults) return [];
     const failed = job.numberRecordsFailed ?? 0;
     const succeeded = (job.numberRecordsProcessed ?? 0) - failed;
     const files = [];
@@ -230,14 +228,12 @@ export function JobsPage({ connection, apiPath, userId, active, columns }: Props
   }
 
   function actions(job: HistoryJob) {
-    // Bulk API 1.0 aborts and returns results in its own way, which the app does not do.
-    if (isClassic(job)) return null;
     if (!isFinished(job)) {
-      return (
+      return history.apiFor(job).abortJob ? (
         <button disabled={busy} onClick={() => abort(job)}>
           Abort
         </button>
-      );
+      ) : null;
     }
     const files = downloads(job);
     if (!files.length) return null;

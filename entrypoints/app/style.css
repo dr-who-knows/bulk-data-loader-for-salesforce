@@ -672,6 +672,9 @@ main section.fill:not([hidden]) {
 .group h2 {
   font-size: 1.2rem;
 }
+.group p {
+  margin: 0;
+}
 .group legend {
   font-size: 1rem;
   margin-bottom: 0.4rem;

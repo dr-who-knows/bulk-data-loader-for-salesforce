@@ -3,6 +3,8 @@ import {
   type ChildRows,
   JOB_COLUMNS,
   type JobColumn,
+  JOB_UPDATES,
+  type JobUpdates,
   type Preferences,
   TEXT_SIZES,
   type TextSize,
@@ -19,6 +21,8 @@ interface Props {
 }
 
 export function SettingsPage({ preferences, onChange }: Props) {
+  const { seconds } = JOB_UPDATES[preferences.jobUpdates];
+
   function showColumn(column: JobColumn, shown: boolean) {
     const jobColumns = (Object.keys(JOB_COLUMNS) as JobColumn[]).filter((key) =>
       key === column ? shown : preferences.jobColumns.includes(key),
@@ -69,6 +73,7 @@ export function SettingsPage({ preferences, onChange }: Props) {
       </div>
       <div className="card group">
         <h2>Export</h2>
+        <p className="muted">Preview uses the Query API, 1 call.</p>
         <fieldset>
           <legend>Subquery results with the Query API</legend>
           {(Object.keys(CHILD_ROWS) as ChildRows[]).map((value) => {
@@ -103,6 +108,26 @@ export function SettingsPage({ preferences, onChange }: Props) {
             </label>
           ))}
         </fieldset>
+        <fieldset>
+          <legend>Update running jobs</legend>
+          {(Object.keys(JOB_UPDATES) as JobUpdates[]).map((value) => (
+            <label key={value} className="choice">
+              <input
+                type="radio"
+                name="jobUpdates"
+                checked={preferences.jobUpdates === value}
+                onChange={() => onChange({ ...preferences, jobUpdates: value })}
+              />
+              {JOB_UPDATES[value].label}
+            </label>
+          ))}
+        </fieldset>
+        {seconds > 0 && (
+          <p className="note">
+            This uses your org's daily API limit: one call for each running job on screen every{" "}
+            {seconds} seconds, or {3600 / seconds} an hour per job.
+          </p>
+        )}
       </div>
     </>
   );

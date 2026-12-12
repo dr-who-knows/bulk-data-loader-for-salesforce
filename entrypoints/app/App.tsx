@@ -10,6 +10,7 @@ import { getOrg, latestApiPath, type Org } from "../../src/salesforce/org";
 import { getUser, type User } from "../../src/salesforce/user";
 import { applyPalette } from "../../src/settings/palettes";
 import {
+  JOB_UPDATES,
   loadPreferences,
   type Preferences,
   savePreferences,
@@ -132,6 +133,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
                 userId={user?.id}
                 active={page === "jobs"}
                 columns={preferences.jobColumns}
+                updateSeconds={JOB_UPDATES[preferences.jobUpdates].seconds}
               />
             </section>
             <section hidden={page !== "settings"}>

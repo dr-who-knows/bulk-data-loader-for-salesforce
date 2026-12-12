@@ -1,7 +1,6 @@
 import { useCombobox } from "downshift";
 import { useState } from "react";
 import { exact, type Option, search } from "./search";
-import { Spinner } from "./Spinner";
 
 const LIMIT = 50;
 
@@ -61,7 +60,7 @@ export function Picker(props: Props) {
   return (
     <div className="picker">
       <label {...getLabelProps()} className={props.hideLabel ? "sr-only" : "muted"}>
-        {props.label} {loading && <Spinner />}
+        {props.label}
       </label>
       <input
         {...getInputProps()}

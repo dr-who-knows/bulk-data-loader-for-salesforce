@@ -24,11 +24,20 @@ export const JOB_COLUMNS = {
 export type JobColumn = keyof typeof JOB_COLUMNS;
 const ALL_JOB_COLUMNS = Object.keys(JOB_COLUMNS) as JobColumn[];
 
+/** How often running jobs on the Jobs page are asked about; 0 is only when the list is read. */
+export const JOB_UPDATES = {
+  refresh: { label: "Only on Refresh", seconds: 0 },
+  "30s": { label: "Every 30 seconds", seconds: 30 },
+  "5s": { label: "Every 5 seconds", seconds: 5 },
+};
+export type JobUpdates = keyof typeof JOB_UPDATES;
+
 export interface Preferences {
   palette: PaletteName;
   textSize: TextSize;
   childRows: ChildRows;
   jobColumns: JobColumn[];
+  jobUpdates: JobUpdates;
 }
 
 export const DEFAULTS: Preferences = {
@@ -36,6 +45,7 @@ export const DEFAULTS: Preferences = {
   textSize: "medium",
   childRows: "row-per-child",
   jobColumns: ALL_JOB_COLUMNS.filter((column) => column !== "apiVersion"),
+  jobUpdates: "refresh",
 };
 
 const KEY = "preferences";
@@ -56,6 +66,9 @@ export function loadPreferences(storage: Pick<Storage, "getItem"> = localStorage
     jobColumns: Array.isArray(columns)
       ? ALL_JOB_COLUMNS.filter((column) => columns.includes(column))
       : DEFAULTS.jobColumns,
+    jobUpdates: Object.hasOwn(JOB_UPDATES, saved.jobUpdates ?? "")
+      ? saved.jobUpdates!
+      : DEFAULTS.jobUpdates,
   };
 }
 

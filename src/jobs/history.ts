@@ -1,4 +1,3 @@
-import { resultPages } from "../export/run";
 import { OPERATIONS } from "../load/operations";
 import type { Connection } from "../salesforce/http";
 import { ingestApi, type Operation, type ResultKind } from "../salesforce/ingest";
@@ -6,17 +5,12 @@ import type { JobInfo } from "../salesforce/list";
 import { isFinished, type JobState } from "../salesforce/poll";
 import { queryApi } from "../salesforce/query";
 import { getUserNames } from "../salesforce/user";
+import { BULK_VERSIONS, bulkApis, bulkVersion } from "./bulk";
 import { dayKey, type DayRange } from "./days";
 
 export interface HistoryJob extends JobInfo {
   kind: "load" | "export";
 }
-
-/** The Bulk API behind each type of job listed; other types, such as BigObject jobs, are left out. */
-const BULK_VERSIONS: Record<string, string> = { V2Ingest: "2.0", V2Query: "2.0", Classic: "1.0" };
-
-export const bulkVersion = (job: HistoryJob) => BULK_VERSIONS[job.jobType]!;
-export const isClassic = (job: HistoryJob) => job.jobType === "Classic";
 
 export interface HistoryFilter {
   kind?: HistoryJob["kind"];
@@ -68,23 +62,28 @@ export function formatWhen(date: string, now = new Date()): string {
 
 /** The org's Bulk API jobs, whoever or whatever started them. */
 export function jobHistory(connection: Connection, apiPath: string) {
+  // Both versions are on these two lists. What is done with a job then depends on its version.
   const ingest = ingestApi(connection, apiPath);
   const query = queryApi(connection, apiPath);
-  const apiFor = (job: HistoryJob) => (job.kind === "load" ? ingest : query);
+  const apis = bulkApis(connection, apiPath);
+  const apiFor = (job: HistoryJob) => apis[bulkVersion(job)];
 
   // A finished job never changes, and names rarely do, so each is read once.
-  // A 1.0 job's state does not say whether it is finished, so it is read once for each list.
+  // Where the state does not tell whether a job is finished, it is read once for each list.
   const finished = new Map<string, HistoryJob>();
   const names = new Map<string, string>();
 
   return {
+    apiFor,
+
     /** The job with its current state and record counts. */
     async details(job: HistoryJob): Promise<HistoryJob> {
       const known = finished.get(job.id);
       if (known) return known;
       try {
-        const read = { ...job, ...(await apiFor(job).getJob(job.id)) };
-        if (isClassic(read) || isFinished(read)) finished.set(job.id, read);
+        const api = apiFor(job);
+        const read = { ...job, ...(await api.getJob(job)) };
+        if (!api.stateShowsFinish || isFinished(read)) finished.set(job.id, read);
         return read;
       } catch {
         return job; // Shown without counts rather than losing the whole page.
@@ -94,7 +93,7 @@ export function jobHistory(connection: Connection, apiPath: string) {
     /** Every job, newest first, without record counts. */
     async list(): Promise<HistoryJob[]> {
       const [loads, exports] = await Promise.all([ingest.listJobs(), query.listJobs()]);
-      for (const [id, job] of finished) if (isClassic(job)) finished.delete(id);
+      for (const [id, job] of finished) if (!apiFor(job).stateShowsFinish) finished.delete(id);
       // By ID: a 1.0 job may be on both lists, so what it does tells its kind.
       const jobs = new Map<string, HistoryJob>();
       for (const job of [...loads, ...exports]) {
@@ -112,16 +111,14 @@ export function jobHistory(connection: Connection, apiPath: string) {
       return new Map(names);
     },
 
-    abort: (job: HistoryJob) => apiFor(job).abortJob(job.id),
+    // These three are offered only for jobs whose API has them.
+    abort: (job: HistoryJob) => apiFor(job).abortJob!(job),
 
     async *loadResults(job: HistoryJob, kind: ResultKind) {
-      yield await ingest.getResults(job.id, kind);
+      yield await apiFor(job).loadResults!(job, kind);
     },
 
-    exportResults(job: HistoryJob, onRecords: (count: number) => void) {
-      // Salesforce only serves them to the API version that ran the query.
-      const own = queryApi(connection, `/services/data/v${job.apiVersion.toFixed(1)}`);
-      return resultPages(own, job.id, onRecords);
-    },
+    exportResults: (job: HistoryJob, onRecords: (count: number) => void) =>
+      apiFor(job).exportResults!(job, onRecords),
   };
 }

@@ -9,8 +9,8 @@ login you already have in your browser.
   file written through the Bulk API or the Query API.
 - **Jobs:** follow, abort and download the results of Bulk API 2.0 jobs. Bulk API 1.0 jobs are
   listed too.
-- **Settings:** four colour palettes, text size, how subquery results become rows, and which
-  columns the job list shows.
+- **Settings:** four colour palettes, text size, how subquery results become rows, which columns
+  the job list shows, and whether running jobs update by themselves.
 
 **Status:** early development, not in the Chrome Web Store yet.
 

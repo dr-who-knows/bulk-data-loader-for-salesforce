@@ -62,7 +62,13 @@ describe("preferences", () => {
   it("keeps what was saved", () => {
     let saved = "";
     savePreferences(
-      { palette: "pelican", textSize: "large", childRows: "row-per-parent", jobColumns: ["status"] },
+      {
+        palette: "pelican",
+        textSize: "large",
+        childRows: "row-per-parent",
+        jobColumns: ["status"],
+        jobUpdates: "30s",
+      },
       { setItem: (_, value) => (saved = value) },
     );
     expect(loadPreferences(holding(saved))).toEqual({
@@ -70,6 +76,7 @@ describe("preferences", () => {
       textSize: "large",
       childRows: "row-per-parent",
       jobColumns: ["status"],
+      jobUpdates: "30s",
     });
   });
 
@@ -79,7 +86,7 @@ describe("preferences", () => {
     expect(columns('["failed","gone","user"]')).toEqual(["user", "failed"]);
   });
 
-  it.each([null, "not json", "null", '{"palette":"toString","textSize":"huge","childRows":"x"}'])(
+  it.each([null, "not json", "null", '{"palette":"toString","textSize":"huge","childRows":"x","jobUpdates":"1s"}'])(
     "falls back to the defaults for %s",
     (value) => expect(loadPreferences(holding(value))).toEqual(DEFAULTS),
   );

@@ -15,7 +15,7 @@ export interface QueryJob {
 export function queryApi(connection: Connection, apiPath: string) {
   const base = `${apiPath}/jobs/query`;
   return {
-    listJobs: () => listJobs(connection, `${base}?jobType=V2Query`),
+    listJobs: () => listJobs(connection, base),
     abortJob: async (jobId: string): Promise<void> => {
       await request(connection, `${base}/${jobId}`, {
         method: "PATCH",

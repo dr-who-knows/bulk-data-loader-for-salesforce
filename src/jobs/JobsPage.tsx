@@ -1,14 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { countMismatch } from "../export/run";
 import { plural } from "../load/operations";
 import type { Connection } from "../salesforce/http";
 import type { ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
+import { JOB_COLUMNS, type JobColumn } from "../settings/preferences";
 import { saveCsvAs } from "../ui/saveCsv";
+import { Spinner } from "../ui/Spinner";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
 import { DatePicker } from "./DatePicker";
 import type { DayRange } from "./days";
-import { filterJobs, formatWhen, type HistoryJob, jobHistory, jobTitle, STATUS } from "./history";
+import {
+  bulkVersion,
+  filterJobs,
+  formatWhen,
+  type HistoryJob,
+  isClassic,
+  jobHistory,
+  jobTitle,
+  STATUS,
+} from "./history";
 
 const PAGE = 25;
 const POLL_MS = 5000;
@@ -18,6 +29,34 @@ const KINDS = [
   ["export", "Exports"],
 ] as const;
 
+/** What each optional column shows, and how its header and cells are styled. */
+const COLUMNS: Record<
+  JobColumn,
+  { className?: string; cell: (job: HistoryJob, names: Map<string, string>) => ReactNode }
+> = {
+  user: { className: "hide-narrow", cell: (job, names) => names.get(job.createdById) },
+  started: { className: "hide-narrow", cell: (job) => formatWhen(job.createdDate) },
+  status: {
+    cell: (job) => (
+      <span className="state" data-state={job.state}>
+        {STATUS[job.state]}
+      </span>
+    ),
+  },
+  bulkApi: { className: "hide-narrow", cell: bulkVersion },
+  apiVersion: { className: "hide-narrow", cell: (job) => job.apiVersion.toFixed(1) },
+  succeeded: {
+    className: "num",
+    cell: ({ kind, numberRecordsProcessed: processed, numberRecordsFailed = 0 }) =>
+      processed !== undefined &&
+      (processed - (kind === "load" ? numberRecordsFailed : 0)).toLocaleString(),
+  },
+  failed: {
+    className: "num",
+    cell: (job) => (job.kind === "load" ? job.numberRecordsFailed?.toLocaleString() : undefined),
+  },
+};
+
 interface Props {
   connection: Connection;
   apiPath: string;
@@ -25,9 +64,10 @@ interface Props {
   userId?: string;
   /** The list is read each time the page is opened. */
   active: boolean;
+  columns: JobColumn[];
 }
 
-export function JobsPage({ connection, apiPath, userId, active }: Props) {
+export function JobsPage({ connection, apiPath, userId, active, columns }: Props) {
   const history = useMemo(() => jobHistory(connection, apiPath), [connection, apiPath]);
   /** Every job, as last listed. */
   const [all, setAll] = useState<HistoryJob[]>();
@@ -96,7 +136,8 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
 
   // While a listed job is running, ask about it again, and about it only.
   useEffect(() => {
-    const unfinished = shown.filter((job) => !isFinished(job));
+    // A 1.0 job can stay "Open" for good, so it is only read again with the list.
+    const unfinished = shown.filter((job) => !isFinished(job) && !isClassic(job));
     if (!active || !unfinished.length) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
@@ -189,6 +230,8 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
   }
 
   function actions(job: HistoryJob) {
+    // Bulk API 1.0 aborts and returns results in its own way, which the app does not do.
+    if (isClassic(job)) return null;
     if (!isFinished(job)) {
       return (
         <button disabled={busy} onClick={() => abort(job)}>
@@ -229,113 +272,146 @@ export function JobsPage({ connection, apiPath, userId, active }: Props) {
     );
   }
 
+  const results = saving || message || error || matching?.length === 0 || shown.length > 0;
+  /** Nothing to show yet, so the wait is shown where the table will be. */
+  const waiting = loading && !results;
+
   return (
-    <div className="card">
-      <div className="row spread">
-        <div className="row">
-          <div className="segmented" role="group" aria-label="Jobs shown">
-            {KINDS.map(([value, label]) => (
-              <button
-                key={label}
-                aria-pressed={kind === value}
-                onClick={() => {
-                  setKind(value);
-                  setCount(PAGE);
-                }}
-              >
-                {label}
-              </button>
-            ))}
+    <>
+      <div className="card filters">
+        <div>
+          <span className="muted">Jobs</span>
+          <div className="control">
+            <div className="segmented" role="group" aria-label="Jobs shown">
+              {KINDS.map(([value, label]) => (
+                <button
+                  key={label}
+                  aria-pressed={kind === value}
+                  onClick={() => {
+                    setKind(value);
+                    setCount(PAGE);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          {userId && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={onlyMine}
-                onChange={(e) => {
-                  setOnlyMine(e.target.checked);
-                  setCount(PAGE);
-                }}
-              />
-              Only mine
-            </label>
-          )}
-          <DatePicker
-            range={days}
-            onChange={(range) => {
-              setDays(range);
-              setCount(PAGE);
-            }}
-          />
         </div>
-        <div className="row">
-          <span className="muted">{loading ? "Loading…" : "Bulk API 2.0 jobs of the last 7 days"}</span>
+        <div>
+          <span className="muted">Started</span>
+          <div className="control">
+            <DatePicker
+              range={days}
+              onChange={(range) => {
+                setDays(range);
+                setCount(PAGE);
+              }}
+            />
+          </div>
+        </div>
+        {userId && (
+          <div>
+            <span className="muted">User</span>
+            <div className="control">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={onlyMine}
+                  onChange={(e) => {
+                    setOnlyMine(e.target.checked);
+                    setCount(PAGE);
+                  }}
+                />
+                Only mine
+              </label>
+            </div>
+          </div>
+        )}
+        <div className="control">
+          <span className="muted">
+            {loading && !waiting ? (
+              <>
+                <Spinner />
+                Loading…
+              </>
+            ) : (
+              "Bulk API jobs of the last 7 days"
+            )}
+          </span>
           <button className="link" disabled={loading} onClick={refresh}>
             Refresh
           </button>
         </div>
       </div>
-      {saving && <p>Saving… Keep this tab open.</p>}
-      {message && <p>{message}</p>}
-      {error && <p className="error">{error}</p>}
-      {matching?.length === 0 && (
-        <p className="muted">
-          No {createdById ? "jobs of yours" : "jobs"}
-          {days && " on these days"}.{createdById && ' Untick "Only mine" to see everyone\'s.'}
-        </p>
+      {waiting && (
+        <div className="card">
+          <p className="muted" role="status">
+            <Spinner />
+            Loading jobs…
+          </p>
+        </div>
       )}
-      {!!matching?.length && shown.length > 0 && (
-        <div className="table-box jobs">
-          <table>
-            <thead>
-              <tr>
-                <th>Job</th>
-                <th className="hide-narrow">User</th>
-                <th className="hide-narrow">Started</th>
-                <th>Status</th>
-                <th className="num">Succeeded</th>
-                <th className="num">Failed</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((job) => {
-                const processed = job.numberRecordsProcessed;
-                const failed = job.kind === "load" ? job.numberRecordsFailed : undefined;
-                return (
-                  <tr key={job.id}>
-                    <td title={job.id}>
-                      <strong>{jobTitle(job)}</strong>
-                    </td>
-                    <td className="hide-narrow">{names.get(job.createdById)}</td>
-                    <td className="hide-narrow">{formatWhen(job.createdDate)}</td>
-                    <td>
-                      <span className="state" data-state={job.state}>
-                        {STATUS[job.state]}
-                      </span>
-                    </td>
-                    <td className="num">
-                      {processed !== undefined && (processed - (failed ?? 0)).toLocaleString()}
-                    </td>
-                    <td className="num">{failed?.toLocaleString()}</td>
-                    <td>{actions(job)}</td>
+      {results && (
+        <div className="card">
+          {saving && (
+            <p>
+              <Spinner />
+              Saving… Keep this tab open.
+            </p>
+          )}
+          {message && <p>{message}</p>}
+          {error && <p className="error">{error}</p>}
+          {matching?.length === 0 && (
+            <p className="muted">
+              No {createdById ? "jobs of yours" : "jobs"}
+              {days && " on these days"}.{createdById && ' Untick "Only mine" to see everyone\'s.'}
+            </p>
+          )}
+          {!!matching?.length && shown.length > 0 && (
+            <div className="table-box jobs">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    {columns.map((column) => (
+                      <th key={column} className={COLUMNS[column].className}>
+                        {JOB_COLUMNS[column]}
+                      </th>
+                    ))}
+                    <th />
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {shown.map((job) => (
+                    <tr key={job.id}>
+                      <td title={job.id}>
+                        <strong>{jobTitle(job)}</strong>
+                      </td>
+                      {columns.map((column) => (
+                        <td key={column} className={COLUMNS[column].className}>
+                          {COLUMNS[column].cell(job, names)}
+                        </td>
+                      ))}
+                      <td>{actions(job)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {shown.length > 0 && (matching?.length ?? 0) > shown.length && (
+            <div className="row">
+              <button disabled={loading} onClick={() => setCount((n) => n + PAGE)}>
+                Show more
+              </button>
+              <span className="muted">
+                Showing {shown.length} of {matching!.length.toLocaleString()}
+              </span>
+            </div>
+          )}
         </div>
       )}
-      {shown.length > 0 && (matching?.length ?? 0) > shown.length && (
-        <div className="row">
-          <button disabled={loading} onClick={() => setCount((n) => n + PAGE)}>
-            Show more
-          </button>
-          <span className="muted">
-            Showing {shown.length} of {matching!.length.toLocaleString()}
-          </span>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { plural } from "../load/operations";
 import type { Connection } from "../salesforce/http";
 import { queryApi, restQueryApi } from "../salesforce/query";
 import { schemaCache } from "../salesforce/schema";
 import type { ChildRows } from "../settings/preferences";
 import { pickCsv, writeCsv } from "../ui/saveCsv";
+import { Spinner } from "../ui/Spinner";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
 import { hasMoreChildren, headers, shapeOf, toRows } from "./rows";
 import { countMismatch, queryPages, resultPages, runQuery } from "./run";
 import { bulkBlockers, fromName, parse, selectList } from "./soql";
 import { SoqlEditor } from "./SoqlEditor";
+import { Splitter } from "./Splitter";
 
 const PREVIEW_ROWS = 2000;
 const APIS = {
@@ -63,6 +65,10 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
   const [outcome, setOutcome] = useState<Outcome>({});
   /** A finished query waiting for a click that lets Chrome write the file. */
   const [held, setHeld] = useState<{ file: string; save: () => Promise<void> }>();
+
+  const queryBox = useRef<HTMLDivElement>(null);
+  /** In pixels, once the handle has been dragged. */
+  const [queryHeight, setQueryHeight] = useState<number>();
 
   const busy = status !== "";
   useLeaveWarning(busy || held !== undefined);
@@ -192,7 +198,9 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
   return (
     <>
       <div className="card">
-        <SoqlEditor schema={schema} onChange={setQuery} onPreview={runPreview} />
+        <div ref={queryBox} className="query-box" style={{ height: queryHeight }}>
+          <SoqlEditor schema={schema} onChange={setQuery} onPreview={runPreview} />
+        </div>
         <div className="row spread export-bar">
           <div className="row">
             <span className="muted">API</span>
@@ -241,7 +249,12 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
         {countOnly && (
           <p className="note">COUNT() returns only a number, so there is nothing to export.</p>
         )}
-        {status && <p role="status">{status}</p>}
+        {status && (
+          <p role="status">
+            <Spinner />
+            {status}
+          </p>
+        )}
         {held && (
           <p className="note">
             Chrome needs a click before it writes {held.file}.{" "}
@@ -253,8 +266,14 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
         {outcome.saved && <p role="status">{outcome.saved}</p>}
         {outcome.error && <p className="error message">{outcome.error}</p>}
       </div>
+      <Splitter resizes={queryBox} onHeight={setQueryHeight} />
 
-      {previewing && <p className="muted">Previewing…</p>}
+      {previewing && (
+        <p className="muted">
+          <Spinner />
+          Previewing…
+        </p>
+      )}
       {previewError && <p className="error message">{previewError}</p>}
       {preview && <PreviewTable preview={preview} stale={stale} />}
     </>

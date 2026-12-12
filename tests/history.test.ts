@@ -37,23 +37,27 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("list", () => {
   it("merges every page of both lists, newest first, without asking for counts", async () => {
+    const exported = { ...job("E1", "V2Query", "2026-12-02"), operation: "query" };
+    // A Bulk API 1.0 export, on both lists.
+    const oldExport = { ...job("C1", "Classic", "2026-11-30"), operation: "query" };
     const calls = serve({
-      [`${base}/ingest?jobType=V2Ingest`]: {
+      [`${base}/ingest`]: {
         done: false,
-        records: [job("L1", "V2Ingest", "2026-12-01"), job("OLD", "Classic", "2026-12-09")],
+        records: [job("L1", "V2Ingest", "2026-12-01"), job("BIG", "BigObjectIngest", "2026-12-09")],
         nextRecordsUrl: `${base}/ingest?queryLocator=2`,
       },
       [`${base}/ingest?queryLocator=2`]: {
         done: true,
-        records: [job("L2", "V2Ingest", "2026-12-03")],
+        records: [job("L2", "V2Ingest", "2026-12-03"), oldExport],
       },
-      [`${base}/query?jobType=V2Query`]: { done: true, records: [job("E1", "V2Query", "2026-12-02")] },
+      [`${base}/query`]: { done: true, records: [exported, oldExport] },
     });
 
     expect((await history.list()).map((j) => [j.id, j.kind])).toEqual([
       ["L2", "load"],
       ["E1", "export"],
       ["L1", "load"],
+      ["C1", "export"],
     ]);
     expect(calls).toHaveLength(3);
   });
@@ -74,6 +78,24 @@ describe("details", () => {
     }
     expect(calls.filter((c) => c.endsWith("D1"))).toHaveLength(1);
     expect(calls.filter((c) => c.endsWith("R1"))).toHaveLength(2);
+  });
+
+  it("reads a Bulk API 1.0 job once for each list", async () => {
+    const old = { ...load("C2", "Closed"), jobType: "Classic" };
+    const calls = serve({
+      [`${base}/ingest/C2`]: { state: "Closed" },
+      [`${base}/ingest`]: { done: true, records: [] },
+      [`${base}/query`]: { done: true, records: [] },
+    });
+    const reads = () => calls.filter((c) => c.endsWith("C2")).length;
+
+    await history.details(old);
+    await history.details(old);
+    expect(reads()).toBe(1);
+
+    await history.list();
+    await history.details(old);
+    expect(reads()).toBe(2);
   });
 
   it("keeps a job whose counts cannot be read, and asks again", async () => {

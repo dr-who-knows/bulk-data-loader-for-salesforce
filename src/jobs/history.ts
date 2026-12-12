@@ -12,6 +12,12 @@ export interface HistoryJob extends JobInfo {
   kind: "load" | "export";
 }
 
+/** The Bulk API behind each type of job listed; other types, such as BigObject jobs, are left out. */
+const BULK_VERSIONS: Record<string, string> = { V2Ingest: "2.0", V2Query: "2.0", Classic: "1.0" };
+
+export const bulkVersion = (job: HistoryJob) => BULK_VERSIONS[job.jobType]!;
+export const isClassic = (job: HistoryJob) => job.jobType === "Classic";
+
 export interface HistoryFilter {
   kind?: HistoryJob["kind"];
   createdById?: string;
@@ -37,6 +43,7 @@ export const STATUS: Record<JobState, string> = {
   JobComplete: "Done",
   Failed: "Failed",
   Aborted: "Aborted",
+  Closed: "Closed",
 };
 
 /** "Upsert Contact", "Export Account". */
@@ -59,13 +66,14 @@ export function formatWhen(date: string, now = new Date()): string {
   return `${then.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
 }
 
-/** The org's Bulk API 2.0 jobs, whoever or whatever started them. */
+/** The org's Bulk API jobs, whoever or whatever started them. */
 export function jobHistory(connection: Connection, apiPath: string) {
   const ingest = ingestApi(connection, apiPath);
   const query = queryApi(connection, apiPath);
   const apiFor = (job: HistoryJob) => (job.kind === "load" ? ingest : query);
 
   // A finished job never changes, and names rarely do, so each is read once.
+  // A 1.0 job's state does not say whether it is finished, so it is read once for each list.
   const finished = new Map<string, HistoryJob>();
   const names = new Map<string, string>();
 
@@ -76,7 +84,7 @@ export function jobHistory(connection: Connection, apiPath: string) {
       if (known) return known;
       try {
         const read = { ...job, ...(await apiFor(job).getJob(job.id)) };
-        if (isFinished(read)) finished.set(job.id, read);
+        if (isClassic(read) || isFinished(read)) finished.set(job.id, read);
         return read;
       } catch {
         return job; // Shown without counts rather than losing the whole page.
@@ -86,10 +94,15 @@ export function jobHistory(connection: Connection, apiPath: string) {
     /** Every job, newest first, without record counts. */
     async list(): Promise<HistoryJob[]> {
       const [loads, exports] = await Promise.all([ingest.listJobs(), query.listJobs()]);
-      return [
-        ...loads.filter((j) => j.jobType === "V2Ingest").map((j) => ({ ...j, kind: "load" as const })),
-        ...exports.filter((j) => j.jobType === "V2Query").map((j) => ({ ...j, kind: "export" as const })),
-      ].sort((a, b) => b.createdDate.localeCompare(a.createdDate));
+      for (const [id, job] of finished) if (isClassic(job)) finished.delete(id);
+      // By ID: a 1.0 job may be on both lists, so what it does tells its kind.
+      const jobs = new Map<string, HistoryJob>();
+      for (const job of [...loads, ...exports]) {
+        if (!(job.jobType in BULK_VERSIONS)) continue;
+        const kind = job.operation.startsWith("query") ? "export" : "load";
+        jobs.set(job.id, { ...job, kind });
+      }
+      return [...jobs.values()].sort((a, b) => b.createdDate.localeCompare(a.createdDate));
     },
 
     /** The names of the users who started these jobs, by ID. */

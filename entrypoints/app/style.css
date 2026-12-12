@@ -149,6 +149,35 @@ aside h1 span {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
+/* A blank card while the org is read, with a reflection passing over it. */
+.org.loading {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--nav-ink) 12%, var(--nav));
+}
+.org.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--nav) 75%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: reflection 1.4s infinite;
+}
+@keyframes reflection {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .org.loading::after {
+    animation: none;
+  }
+}
 aside nav {
   flex: 1;
   display: flex;
@@ -181,7 +210,6 @@ aside :focus-visible {
 .layout > main {
   display: flex;
   flex-direction: column;
-  border-top: 4px solid var(--org, var(--line));
   padding: 1.25rem 1.5rem 9rem;
 }
 main section:not([hidden]) {
@@ -210,15 +238,10 @@ fieldset {
   padding: 0;
   min-width: 0;
 }
-fieldset.card {
-  border: 1px solid var(--line);
-}
 legend {
   float: left;
   width: 100%;
   font-weight: 700;
-  font-size: 1.07rem;
-  margin-bottom: 0.75rem;
 }
 .row {
   display: flex;
@@ -285,8 +308,27 @@ label.choice {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.card > p:first-child {
+  margin-top: 0;
+}
 .card > p:last-child {
   margin-bottom: 0;
+}
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.45rem;
+  vertical-align: -0.125em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .big {
   font-size: 1.7rem;
@@ -388,7 +430,8 @@ summary {
   gap: 1rem;
   align-items: start;
 }
-.setup > div > span {
+.setup > div > span,
+.filters > div:not(.control) > span {
   display: block;
   margin-bottom: 0.25rem;
 }
@@ -482,6 +525,36 @@ tr.unsent input {
 }
 
 /* ---- export ---- */
+/* The query box keeps its height whatever is typed: it scrolls inside, and the handle below resizes it. */
+.query-box {
+  height: 8rem;
+}
+.query-box > div {
+  height: 100%;
+}
+/* Sits in the gap between the query card and the preview, taking no room of its own. */
+.splitter {
+  height: 1rem;
+  margin-block: -1rem;
+  display: grid;
+  place-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  border-radius: 6px;
+}
+.splitter::before {
+  content: "";
+  width: 3rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--muted);
+  opacity: 0.4;
+}
+.splitter:hover::before,
+.splitter:active::before,
+.splitter:focus-visible::before {
+  opacity: 1;
+}
 .export-bar {
   margin-top: 0.75rem;
 }
@@ -534,6 +607,10 @@ main section.fill:not([hidden]) {
   position: sticky;
   top: 0;
 }
+/* The preview may be dragged smaller than a table is otherwise allowed to get. */
+.splitter ~ .card:has(> .table-box) {
+  min-height: 10rem;
+}
 
 /* ---- jobs ---- */
 .menu.calendar[popover] {
@@ -563,8 +640,41 @@ main section.fill:not([hidden]) {
   background: var(--accent);
   color: var(--on-accent);
 }
-.jobs {
-  margin-block: 0.75rem;
+/* The jobs filters: labels over controls, as in the top panel of Load. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 2rem;
+}
+.filters .control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.4rem;
+}
+.filters > .control {
+  margin-left: auto;
+}
+.jobs:not(:first-child) {
+  margin-top: 0.75rem;
+}
+.jobs:not(:last-child) {
+  margin-bottom: 0.75rem;
+}
+
+/* ---- settings: a card for each group, a fieldset for each setting ---- */
+.group {
+  display: grid;
+  gap: 1rem;
+}
+.group h2 {
+  font-size: 1.2rem;
+}
+.group legend {
+  font-size: 1rem;
+  margin-bottom: 0.4rem;
 }
 .state {
   white-space: nowrap;
@@ -640,6 +750,9 @@ tbody tr:last-child td {
   }
   .org {
     margin-left: auto;
+  }
+  .org.loading {
+    min-width: 12rem;
   }
   .layout > main {
     padding-inline: 0.75rem;

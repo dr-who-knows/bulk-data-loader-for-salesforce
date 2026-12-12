@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { IngestApi, Operation, ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
 import { saveCsvAs } from "../ui/saveCsv";
+import { Spinner } from "../ui/Spinner";
 import { type Failures, groupFailures } from "./failures";
 import { isDeletion, OPERATIONS, plural } from "./operations";
 import { type JobRun, type LoadResult, unsentNotice } from "./run";
@@ -88,6 +89,7 @@ export function RunPanel(props: Props) {
         </div>
         {!result && (
           <p className="warning">
+            <Spinner />
             Running. Keep this tab open until all {plural(totalRows, "row")} are sent.
           </p>
         )}
@@ -127,7 +129,12 @@ export function RunPanel(props: Props) {
             )}
           </div>
         )}
-        {saving && <p>Saving…</p>}
+        {saving && (
+          <p>
+            <Spinner />
+            Saving…
+          </p>
+        )}
         {saved && <p>{saved}</p>}
         {error && <p className="error">{error}</p>}
       </div>
@@ -196,7 +203,12 @@ function FailureReasons({ api, jobs }: { api: IngestApi; jobs: JobRun[] }) {
     <div className="card">
       <h2>Why rows failed</h2>
       {error && <p className="error">{error}</p>}
-      {!failures && !error && <p className="muted">Reading the failed rows…</p>}
+      {!failures && !error && (
+        <p className="muted">
+          <Spinner />
+          Reading the failed rows…
+        </p>
+      )}
       {failures && (
         <div className="scroll">
           <table>

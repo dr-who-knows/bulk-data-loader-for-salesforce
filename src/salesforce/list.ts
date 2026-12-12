@@ -6,7 +6,7 @@ export interface JobInfo {
   id: string;
   object: string;
   operation: string;
-  /** "V2Ingest" or "V2Query" for Bulk API 2.0; older jobs have other types. */
+  /** "V2Ingest" or "V2Query" for Bulk API 2.0, "Classic" for 1.0, among others. */
   jobType: string;
   state: JobState;
   createdDate: string;

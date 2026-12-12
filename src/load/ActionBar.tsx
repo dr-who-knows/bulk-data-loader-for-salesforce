@@ -1,6 +1,10 @@
+import { Spinner } from "../ui/Spinner";
+
 export interface Note {
   tone: "error" | "warning" | "muted";
   text: string;
+  /** Something is still being read. */
+  busy?: boolean;
 }
 
 interface Props {
@@ -24,6 +28,7 @@ export function ActionBar({ title, notes, confirm, button }: Props) {
         <strong>{title}</strong>
         {notes.map((note) => (
           <div key={note.text} className={note.tone}>
+            {note.busy && <Spinner />}
             {note.text}
           </div>
         ))}

@@ -40,10 +40,14 @@ interface Props {
   onNewLoad: (keep?: Choices) => void;
 }
 
+const NONE: SObject[] = [];
+
 export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad }: Props) {
   const api = useMemo(() => ingestApi(connection, apiPath), [connection, apiPath]);
   const [operation, setOperation] = useState<Operation>(initial?.operation ?? "insert");
-  const [objects, setObjects] = useState<SObject[]>([]);
+  /** Undefined until the org has listed them. */
+  const [listed, setListed] = useState<SObject[]>();
+  const objects = listed ?? NONE;
   const [objectText, setObjectText] = useState(initial?.objectText ?? "");
   const [fields, setFields] = useState<Field[]>();
   const [file, setFile] = useState<File>();
@@ -72,7 +76,7 @@ export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad 
   const locked = running || result !== undefined;
 
   useEffect(() => {
-    listObjects(connection, apiPath).then(setObjects, (e: Error) => setError(e.message));
+    listObjects(connection, apiPath).then(setListed, (e: Error) => setError(e.message));
   }, [connection, apiPath]);
 
   useEffect(() => {
@@ -201,15 +205,17 @@ export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad 
   let blocker: Note | undefined;
   const missing = (text: string): Note => ({ tone: "muted", text });
   const wrong = (text: string): Note => ({ tone: "error", text });
+  // After an error nothing more is coming, so nothing turns.
+  const reading = (text: string): Note => ({ tone: "muted", text, busy: !error });
   if (!object) blocker = missing("Choose an object.");
   else if (!file) blocker = missing("Choose a CSV file.");
   else if (!summary && error) blocker = wrong("The file cannot be used.");
-  else if (!summary) blocker = missing(`Checking the file… ${checked.toLocaleString()} rows`);
+  else if (!summary) blocker = reading(`Checking the file… ${checked.toLocaleString()} rows`);
   else if (summary.rows === 0) blocker = wrong("The file has a header but no rows.");
-  else if (!plan) blocker = missing(`Reading the fields of ${object}…`);
+  else if (!plan) blocker = reading(`Reading the fields of ${object}…`);
   else if (plan.problems.length) blocker = wrong(plan.problems.join(" "));
   else if (isDelete && idProblem !== "") {
-    blocker = idProblem ? wrong(idProblem) : missing("Checking the IDs…");
+    blocker = idProblem ? wrong(idProblem) : reading("Checking the IDs…");
   }
 
   const ready = blocker === undefined;
@@ -261,6 +267,7 @@ export function LoadPage({ connection, apiPath, org, active, initial, onNewLoad 
         objectText={objectText}
         onObjectText={(text) => change(() => setObjectText(text))}
         objectProblem={objectProblem}
+        loadingObjects={!listed && !error}
         file={file}
         rows={summary?.rows}
         onFile={(next) => change(() => setFile(next))}

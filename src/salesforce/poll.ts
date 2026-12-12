@@ -5,7 +5,9 @@ export type JobState =
   | "InProgress"
   | "JobComplete"
   | "Failed"
-  | "Aborted";
+  | "Aborted"
+  /** Bulk API 1.0 only: takes no more data, though it may still be processing. */
+  | "Closed";
 
 const FINISHED: JobState[] = ["JobComplete", "Failed", "Aborted"];
 const MAX_POLL_MS = 10_000;

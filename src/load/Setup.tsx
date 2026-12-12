@@ -12,6 +12,7 @@ interface Props {
   objectText: string;
   onObjectText: (text: string) => void;
   objectProblem: string;
+  loadingObjects: boolean;
   file?: File;
   /** Set once the file has been checked. */
   rows?: number;
@@ -47,6 +48,7 @@ export function Setup(props: Props) {
           onText={props.onObjectText}
           placeholder="Search by name"
           invalid={props.objectProblem !== ""}
+          loading={props.loadingObjects}
           empty={`No object matches "${props.objectText}".`}
         />
         {props.objectProblem && <div className="error">{props.objectProblem}</div>}

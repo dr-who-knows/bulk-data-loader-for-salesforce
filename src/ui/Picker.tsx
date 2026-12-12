@@ -1,6 +1,7 @@
 import { useCombobox } from "downshift";
 import { useState } from "react";
 import { exact, type Option, search } from "./search";
+import { Spinner } from "./Spinner";
 
 const LIMIT = 50;
 
@@ -12,13 +13,16 @@ interface Props {
   onText: (text: string) => void;
   placeholder?: string;
   invalid?: boolean;
+  /** The options are still being read. */
+  loading?: boolean;
   /** Shown in the list when nothing matches. */
   empty?: string;
 }
 
 /** A text box with a searchable list. Free text stays: the list only helps. */
 export function Picker(props: Props) {
-  const { text, options, onText, empty } = props;
+  const { text, options, onText, loading } = props;
+  const empty = loading ? "Loading…" : props.empty;
   // Until the user types, opening the list shows everything.
   const [typing, setTyping] = useState(false);
   const found = typing ? search(options, text) : options;
@@ -57,7 +61,7 @@ export function Picker(props: Props) {
   return (
     <div className="picker">
       <label {...getLabelProps()} className={props.hideLabel ? "sr-only" : "muted"}>
-        {props.label}
+        {props.label} {loading && <Spinner />}
       </label>
       <input
         {...getInputProps()}

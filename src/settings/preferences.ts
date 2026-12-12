@@ -11,16 +11,31 @@ export const TEXT_SIZES = {
 };
 export type TextSize = keyof typeof TEXT_SIZES;
 
+/** The columns of the Jobs table that can be turned off, in the order shown. */
+export const JOB_COLUMNS = {
+  user: "User",
+  started: "Started",
+  status: "Status",
+  bulkApi: "Bulk API",
+  apiVersion: "API version",
+  succeeded: "Succeeded",
+  failed: "Failed",
+};
+export type JobColumn = keyof typeof JOB_COLUMNS;
+const ALL_JOB_COLUMNS = Object.keys(JOB_COLUMNS) as JobColumn[];
+
 export interface Preferences {
   palette: PaletteName;
   textSize: TextSize;
   childRows: ChildRows;
+  jobColumns: JobColumn[];
 }
 
 export const DEFAULTS: Preferences = {
   palette: "cloud",
   textSize: "medium",
   childRows: "row-per-child",
+  jobColumns: ALL_JOB_COLUMNS.filter((column) => column !== "apiVersion"),
 };
 
 const KEY = "preferences";
@@ -33,10 +48,14 @@ export function loadPreferences(storage: Pick<Storage, "getItem"> = localStorage
   } catch {
     // Start over from the defaults.
   }
+  const columns = saved.jobColumns;
   return {
     palette: Object.hasOwn(PALETTES, saved.palette ?? "") ? saved.palette! : DEFAULTS.palette,
     textSize: Object.hasOwn(TEXT_SIZES, saved.textSize ?? "") ? saved.textSize! : DEFAULTS.textSize,
     childRows: saved.childRows === "row-per-parent" ? "row-per-parent" : DEFAULTS.childRows,
+    jobColumns: Array.isArray(columns)
+      ? ALL_JOB_COLUMNS.filter((column) => columns.includes(column))
+      : DEFAULTS.jobColumns,
   };
 }
 

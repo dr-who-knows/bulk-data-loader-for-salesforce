@@ -17,6 +17,7 @@ import {
 } from "../../src/settings/preferences";
 import { SettingsPage } from "../../src/settings/SettingsPage";
 import { PelicanIcon } from "../../src/ui/PelicanIcon";
+import { Spinner } from "../../src/ui/Spinner";
 
 const host = new URLSearchParams(location.search).get("host");
 const connection: Connection | null =
@@ -81,7 +82,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
           <PelicanIcon />
           Pelican <span>Data Loader</span>
         </h1>
-        {org && <OrgCard org={org} host={connection.host} user={user} />}
+        {!error && <OrgCard org={org} host={connection.host} user={user} />}
         <nav>
           {(Object.keys(PAGES) as Page[]).map((key) => (
             <button
@@ -96,7 +97,12 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
       </aside>
       <main>
         {error && <p className="error">{error}</p>}
-        {!org && !error && <p>Connecting to {connection.host}…</p>}
+        {!org && !error && (
+          <p>
+            <Spinner />
+            Connecting to {connection.host}…
+          </p>
+        )}
         {org && (
           <>
             {/* All stay mounted, so changing page never interrupts a run or a download. */}
@@ -125,6 +131,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
                 apiPath={org.apiPath}
                 userId={user?.id}
                 active={page === "jobs"}
+                columns={preferences.jobColumns}
               />
             </section>
             <section hidden={page !== "settings"}>

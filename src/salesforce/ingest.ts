@@ -34,7 +34,7 @@ export function ingestApi(connection: Connection, apiPath: string) {
   };
 
   return {
-    listJobs: () => listJobs(connection, `${base}?jobType=V2Ingest`),
+    listJobs: () => listJobs(connection, base),
     createJob: (spec: JobSpec) =>
       sendJson("POST", base, {
         ...spec,

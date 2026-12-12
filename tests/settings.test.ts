@@ -62,14 +62,21 @@ describe("preferences", () => {
   it("keeps what was saved", () => {
     let saved = "";
     savePreferences(
-      { palette: "pelican", textSize: "large", childRows: "row-per-parent" },
+      { palette: "pelican", textSize: "large", childRows: "row-per-parent", jobColumns: ["status"] },
       { setItem: (_, value) => (saved = value) },
     );
     expect(loadPreferences(holding(saved))).toEqual({
       palette: "pelican",
       textSize: "large",
       childRows: "row-per-parent",
+      jobColumns: ["status"],
     });
+  });
+
+  it("keeps every column turned off, and drops unknown ones", () => {
+    const columns = (value: string) => loadPreferences(holding(`{"jobColumns":${value}}`)).jobColumns;
+    expect(columns("[]")).toEqual([]);
+    expect(columns('["failed","gone","user"]')).toEqual(["user", "failed"]);
   });
 
   it.each([null, "not json", "null", '{"palette":"toString","textSize":"huge","childRows":"x"}'])(

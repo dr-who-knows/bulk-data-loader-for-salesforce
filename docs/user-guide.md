@@ -99,7 +99,9 @@ It uses the Query API and one API call.
 
 ### Export to CSV
 
-Choose where to save first; the file is written as records arrive.
+The file arrives in Chrome's downloads once all records are in; until then the page shows how far
+it is, so keep the tab open. To be asked where to save each file, turn that on in Chrome's
+download settings.
 
 | API | Use it for | What it costs |
 |---|---|---|
@@ -116,9 +118,8 @@ Tick **Include deleted and archived records** to include them.
 With the Query API, subquery results follow the [setting](#settings): one row per child record,
 or one row per parent with the children as JSON.
 
-If a long query finishes and Chrome needs another click before it writes the file, a **Save**
-button appears. If Salesforce returns a different number of records from what it counted, a
-warning says so: check the file before relying on it.
+If Salesforce returns a different number of records from what it counted, a warning says so: check
+the file before relying on it.
 
 ## Jobs
 
@@ -198,7 +199,7 @@ time.
 | Could not reach Salesforce | Check your connection, then try again |
 | This file is not UTF-8 | Save it again as CSV UTF-8 |
 | Could not confirm whether job … was submitted | Check **Setup > Bulk Data Load Jobs** before sending those rows again |
-| The download was interrupted | Save the file again |
+| The download was interrupted | Try again |
 | Batch … has … uploaded rows but … results | The rows cannot be matched safely. Get that batch's two files from the job's page in Setup |
 | Some jobs could not be read | The message after it says why. Those rows have no counts |
 

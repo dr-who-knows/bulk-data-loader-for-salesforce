@@ -4,7 +4,7 @@ import type { Connection } from "../salesforce/http";
 import { queryApi, restQueryApi } from "../salesforce/query";
 import { schemaCache } from "../salesforce/schema";
 import type { ChildRows } from "../settings/preferences";
-import { pickCsv, writeCsv } from "../ui/saveCsv";
+import { downloadCsv } from "../ui/saveCsv";
 import { Spinner } from "../ui/Spinner";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
 import { hasMoreChildren, headers, shapeOf, toRows } from "./rows";
@@ -38,7 +38,7 @@ interface Preview {
 }
 
 interface Outcome {
-  saved?: string;
+  downloaded?: string;
   error?: string;
 }
 
@@ -63,15 +63,13 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
   /** What the export is doing; "" when it is not running. */
   const [status, setStatus] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({});
-  /** A finished query waiting for a click that lets Chrome write the file. */
-  const [held, setHeld] = useState<{ file: string; save: () => Promise<void> }>();
 
   const queryBox = useRef<HTMLDivElement>(null);
   /** In pixels, once the handle has been dragged. */
   const [queryHeight, setQueryHeight] = useState<number>();
 
   const busy = status !== "";
-  useLeaveWarning(busy || held !== undefined);
+  useLeaveWarning(busy);
 
   const text = query.trim();
   const countOnly = useMemo(() => selectList(text).some((item) => item.kind === "count"), [text]);
@@ -117,35 +115,20 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
     setPreviewing(false);
   }
 
-  /** Run one step of an export, showing what went wrong. */
-  async function step(action: () => Promise<void>) {
-    try {
-      await action();
-    } catch (e) {
-      setOutcome({ error: (e as Error).message });
-    }
-    setStatus("");
-  }
-
-  function exportCsv() {
+  async function exportCsv() {
     setOutcome({});
-    setHeld(undefined);
-    step(async () => {
-      const name = fromName(parse(text)) ?? "query";
-      // Asked first: the click that allows it will be long gone after the query.
-      const file = await pickCsv(`${name}-export.csv`);
-      if (!file) return;
-      setStatus("Running the query in Salesforce…");
-
+    setStatus("Running the query in Salesforce…");
+    try {
+      const file = `${fromName(parse(text)) ?? "query"}-export.csv`;
       let records = 0;
       let expected: number | undefined;
       const count = (more: number) => {
         records += more;
         const of = expected === undefined ? "" : ` of ${expected.toLocaleString()}`;
-        setStatus(`Saving… ${records.toLocaleString()}${of} records. Keep this tab open.`);
+        setStatus(`Downloading… ${records.toLocaleString()}${of} records. Keep this tab open.`);
       };
 
-      let pages: () => AsyncIterable<Response>;
+      let pages: AsyncIterable<Response>;
       if (api === "bulk") {
         const job = await runQuery(bulk, text, includeDeleted, {
           onUpdate: ({ state, numberRecordsProcessed = 0 }) =>
@@ -158,37 +141,23 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
           throw new Error(`The query ended as ${job.state}. ${job.errorMessage ?? ""}`);
         }
         expected = job.numberRecordsProcessed;
-        pages = () => resultPages(bulk, job.id, count);
+        pages = resultPages(bulk, job.id, count);
       } else {
-        pages = () =>
-          queryPages(rest, text, includeDeleted, childRows, {
-            onTotal: (total) => (expected = total),
-            onRecords: count,
-          });
-      }
-
-      const write = async () => {
-        records = 0;
-        await writeCsv(file, pages());
-        setHeld(undefined);
-        const saved = `Saved ${plural(records, "record")} to ${file.name}`;
-        setOutcome({ saved, error: countMismatch(expected, records) });
-      };
-      try {
-        await write();
-      } catch (error) {
-        const { name } = error as Error;
-        if (name !== "NotAllowedError" && name !== "SecurityError") throw error;
-        const permitted = file as { requestPermission?: (o: object) => Promise<unknown> };
-        setHeld({
-          file: file.name,
-          save: async () => {
-            await permitted.requestPermission?.({ mode: "readwrite" });
-            await write();
-          },
+        pages = queryPages(rest, text, includeDeleted, childRows, {
+          onTotal: (total) => (expected = total),
+          onRecords: count,
         });
       }
-    });
+
+      await downloadCsv(file, pages);
+      setOutcome({
+        downloaded: `Downloaded ${plural(records, "record")} as ${file}`,
+        error: countMismatch(expected, records),
+      });
+    } catch (e) {
+      setOutcome({ error: (e as Error).message });
+    }
+    setStatus("");
   }
 
   const stale =
@@ -255,15 +224,7 @@ export function ExportPage({ connection, apiPath, childRows }: Props) {
             {status}
           </p>
         )}
-        {held && (
-          <p className="note">
-            Chrome needs a click before it writes {held.file}.{" "}
-            <button disabled={busy} onClick={() => step(held.save)}>
-              Save
-            </button>
-          </p>
-        )}
-        {outcome.saved && <p role="status">{outcome.saved}</p>}
+        {outcome.downloaded && <p role="status">{outcome.downloaded}</p>}
         {outcome.error && <p className="error message">{outcome.error}</p>}
       </div>
       <Splitter resizes={queryBox} onHeight={setQueryHeight} />

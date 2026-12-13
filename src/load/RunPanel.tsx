@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { IngestApi, Operation, ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
-import { saveCsvAs } from "../ui/saveCsv";
+import { downloadCsv } from "../ui/saveCsv";
 import { Spinner } from "../ui/Spinner";
 import { type Failures, groupFailures } from "./failures";
 import { isDeletion, OPERATIONS, plural } from "./operations";
@@ -24,8 +24,8 @@ interface Props {
 export function RunPanel(props: Props) {
   const { api, operation, object, jobs, totalRows, result } = props;
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [downloaded, setDownloaded] = useState("");
+  const [downloading, setDownloading] = useState(false);
   const { label, done: verb } = OPERATIONS[operation];
 
   const done = jobs.filter((j) => j.submitted && isFinished(j.job));
@@ -37,19 +37,18 @@ export function RunPanel(props: Props) {
   const interrupted = done.filter((j) => j.job.state !== "JobComplete");
   const share = (rows: number) => `${(100 * rows) / totalRows}%`;
 
-  async function save(kind: ResultKind, suffix: string, from: JobRun[]) {
+  async function download(kind: ResultKind, suffix: string, from: JobRun[]) {
     setError("");
-    setSaved("");
+    setDownloaded("");
+    setDownloading(true);
     try {
-      const file = await saveCsvAs(`${object}-${operation}-${suffix}.csv`, results(kind, from), () =>
-        setSaving(true),
-      );
-      if (file) setSaved(`Saved ${file}`);
+      const file = `${object}-${operation}-${suffix}.csv`;
+      await downloadCsv(file, results(kind, from));
+      setDownloaded(`Downloaded ${file}`);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setSaving(false);
     }
+    setDownloading(false);
   }
 
   async function* results(kind: ResultKind, from: JobRun[]) {
@@ -105,37 +104,37 @@ export function RunPanel(props: Props) {
             {failed > 0 && (
               <button
                 className="primary"
-                disabled={saving}
-                onClick={() => save("failedResults", "failed", done)}
+                disabled={downloading}
+                onClick={() => download("failedResults", "failed", done)}
               >
                 Download {plural(failed, "failed row")}
               </button>
             )}
             {succeeded > 0 && (
               <button
-                disabled={saving}
-                onClick={() => save("successfulResults", "successful", done)}
+                disabled={downloading}
+                onClick={() => download("successfulResults", "successful", done)}
               >
                 Download {plural(succeeded, "successful row")}
               </button>
             )}
             {interrupted.length > 0 && (
               <button
-                disabled={saving}
-                onClick={() => save("unprocessedrecords", "unprocessed", interrupted)}
+                disabled={downloading}
+                onClick={() => download("unprocessedrecords", "unprocessed", interrupted)}
               >
                 Download unprocessed rows
               </button>
             )}
           </div>
         )}
-        {saving && (
+        {downloading && (
           <p>
             <Spinner />
-            Saving…
+            Downloading…
           </p>
         )}
-        {saved && <p>{saved}</p>}
+        {downloaded && <p>{downloaded}</p>}
         {error && <p className="error">{error}</p>}
       </div>
 

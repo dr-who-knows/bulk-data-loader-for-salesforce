@@ -5,7 +5,7 @@ import type { Connection } from "../salesforce/http";
 import type { ResultKind } from "../salesforce/ingest";
 import { isFinished } from "../salesforce/poll";
 import { JOB_COLUMNS, type JobColumn } from "../settings/preferences";
-import { saveCsvAs } from "../ui/saveCsv";
+import { downloadCsv } from "../ui/saveCsv";
 import { Spinner } from "../ui/Spinner";
 import { useLeaveWarning } from "../ui/useLeaveWarning";
 import { bulkVersion } from "./bulk";
@@ -78,12 +78,12 @@ export function JobsPage(props: Props) {
   const [listing, setListing] = useState(false);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const createdById = onlyMine ? userId : undefined;
 
-  useLeaveWarning(saving);
+  useLeaveWarning(downloading);
 
   // The list is read when the page is opened and on Refresh. Filters work on what was read.
   useEffect(() => {
@@ -158,7 +158,7 @@ export function JobsPage(props: Props) {
       setError((e as Error).message);
     }
     setBusy(false);
-    setSaving(false);
+    setDownloading(false);
   }
 
   function abort(job: HistoryJob) {
@@ -174,21 +174,22 @@ export function JobsPage(props: Props) {
     });
   }
 
-  function saveLoad(job: HistoryJob, parts: AsyncIterable<Response>, suffix: string) {
+  function downloadLoad(job: HistoryJob, parts: AsyncIterable<Response>, suffix: string) {
     act(async () => {
-      const name = `${job.object}-${job.operation}-${suffix}.csv`;
-      const file = await saveCsvAs(name, parts, () => setSaving(true));
-      if (file) setMessage(`Saved ${file}`);
+      const file = `${job.object}-${job.operation}-${suffix}.csv`;
+      setDownloading(true);
+      await downloadCsv(file, parts);
+      setMessage(`Downloaded ${file}`);
     });
   }
 
-  function saveExport(job: HistoryJob) {
+  function downloadExport(job: HistoryJob) {
     act(async () => {
+      const file = `${job.object}-export.csv`;
       let records = 0;
-      const pages = history.exportResults(job, (n) => (records += n));
-      const file = await saveCsvAs(`${job.object}-export.csv`, pages, () => setSaving(true));
-      if (!file) return;
-      setMessage(`Saved ${records.toLocaleString()} records to ${file}`);
+      setDownloading(true);
+      await downloadCsv(file, history.exportResults(job, (n) => (records += n)));
+      setMessage(`Downloaded ${records.toLocaleString()} records as ${file}`);
       setError(countMismatch(job.numberRecordsProcessed, records));
     });
   }
@@ -197,7 +198,7 @@ export function JobsPage(props: Props) {
   function downloads(job: HistoryJob) {
     if (job.kind === "export") {
       return job.state === "JobComplete"
-        ? [{ label: "Records", save: () => saveExport(job) }]
+        ? [{ label: "Records", download: () => downloadExport(job) }]
         : [];
     }
     const failed = job.numberRecordsFailed ?? 0;
@@ -206,25 +207,25 @@ export function JobsPage(props: Props) {
     if (failed > 0) {
       files.push({
         label: plural(failed, "failed row"),
-        save: () => saveLoad(job, history.loadResults(job, "failedResults"), "failed"),
+        download: () => downloadLoad(job, history.loadResults(job, "failedResults"), "failed"),
       });
     }
     if (succeeded > 0) {
       files.push({
         label: plural(succeeded, "successful row"),
-        save: () => saveLoad(job, history.loadResults(job, "successfulResults"), "successful"),
+        download: () => downloadLoad(job, history.loadResults(job, "successfulResults"), "successful"),
       });
     }
     if (job.state !== "JobComplete") {
       files.push({
         label: "Unprocessed rows",
-        save: () => saveLoad(job, history.loadResults(job, "unprocessedrecords"), "unprocessed"),
+        download: () => downloadLoad(job, history.loadResults(job, "unprocessedrecords"), "unprocessed"),
       });
     }
     if (joinResults || bulkVersion(job) !== "1.0" || !files.length) return files;
     return (["uploaded", "results"] as const).map((file) => ({
       label: file === "uploaded" ? "Uploaded rows" : "Results",
-      save: () => saveLoad(job, history.separateFile(job, file), file),
+      download: () => downloadLoad(job, history.separateFile(job, file), file),
     }));
   }
 
@@ -250,7 +251,7 @@ export function JobsPage(props: Props) {
     if (!files.length) return null;
     if (job.kind === "export") {
       return (
-        <button disabled={busy} onClick={files[0]!.save}>
+        <button disabled={busy} onClick={files[0]!.download}>
           Download
         </button>
       );
@@ -268,7 +269,7 @@ export function JobsPage(props: Props) {
               className="link"
               onClick={(e) => {
                 e.currentTarget.parentElement!.hidePopover();
-                file.save();
+                file.download();
               }}
             >
               {file.label}
@@ -280,7 +281,7 @@ export function JobsPage(props: Props) {
   }
 
   const problem = shown.find((job) => job.problem)?.problem;
-  const results = saving || message || error || matching?.length === 0 || shown.length > 0;
+  const results = downloading || message || error || matching?.length === 0 || shown.length > 0;
   /** Nothing to show yet, so the wait is shown where the table will be. */
   const waiting = loading && !results;
 
@@ -362,10 +363,10 @@ export function JobsPage(props: Props) {
       )}
       {results && (
         <div className="card">
-          {saving && (
+          {downloading && (
             <p>
               <Spinner />
-              Saving… Keep this tab open.
+              Downloading… Keep this tab open.
             </p>
           )}
           {message && <p>{message}</p>}

@@ -1,41 +1,25 @@
-/** Ask where to save. Must be called directly from a click; undefined if the user closed it. */
-export async function pickCsv(suggestedName: string): Promise<FileSystemFileHandle | undefined> {
-  const picker = (window as unknown as { showSaveFilePicker: SavePicker }).showSaveFilePicker;
-  try {
-    return await picker({
-      suggestedName,
-      types: [{ description: "CSV", accept: { "text/csv": [".csv"] } }],
-    });
-  } catch (error) {
-    if ((error as Error).name !== "AbortError") throw error;
-  }
-}
-
-type SavePicker = (options: object) => Promise<FileSystemFileHandle>;
-
-export async function writeCsv(handle: FileSystemFileHandle, parts: AsyncIterable<Response>) {
-  await writeCsvParts(await handle.createWritable(), parts);
-}
-
 /**
- * Ask where to save, then stream there. Must be called directly from a click.
- * Returns the file name, or undefined if the user closed the picker.
+ * Download several CSV responses with the same header as one file, the way
+ * Chrome downloads any file. Nothing is downloaded if one of them fails.
  */
-export async function saveCsvAs(
-  suggestedName: string,
-  parts: AsyncIterable<Response>,
-  onStart: () => void,
-): Promise<string | undefined> {
-  const handle = await pickCsv(suggestedName);
-  if (!handle) return;
-  onStart();
-  await writeCsv(handle, parts);
-  return handle.name;
+export async function downloadCsv(name: string, parts: AsyncIterable<Response>): Promise<void> {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  // Collected as a Blob, which Chrome moves to disk when it is large.
+  const [file] = await Promise.all([
+    new Response(readable, { headers: { "Content-Type": "text/csv" } }).blob(),
+    writeCsvParts(writable, parts),
+  ]);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  // Not at once: Chrome may still be starting the download.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 /**
  * Stream several CSV responses with the same header into one file, keeping only
- * the first header. On failure nothing is left behind.
+ * the first header. A failure aborts the stream.
  */
 export async function writeCsvParts(
   out: WritableStream<Uint8Array>,
@@ -49,7 +33,7 @@ export async function writeCsvParts(
       const reader = part.body!.getReader();
       for (;;) {
         const { done, value } = await reader.read().catch(() => {
-          throw new Error("The download was interrupted. Save the file again.");
+          throw new Error("The download was interrupted. Try again.");
         });
         if (done) break;
         let chunk = value;

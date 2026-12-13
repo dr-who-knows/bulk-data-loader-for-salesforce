@@ -85,8 +85,9 @@ inspectCsv -> autoMap / planColumns -> buildUploads -> runLoad -> RunPanel
   Salesforce serves them to.
 - Query API: `queryPages` turns JSON batches into CSV. Numbers keep the digits Salesforce wrote
   (`JSON.rawJSON`), and `rows.ts` flattens lookups and subqueries.
-- `ui/saveCsv.ts` streams pieces of CSV into one file, keeping only the first header. Every
-  producer of pieces relies on this. A failed download leaves no file behind.
+- `ui/saveCsv.ts` joins pieces of CSV into one file, keeping only the first header. Every
+  producer of pieces relies on this. The file is collected as a Blob and then handed to Chrome's
+  downloads, so a failure leaves no file behind, and no `downloads` permission is needed.
 - `soql.ts` understands just enough SOQL to colour, suggest, name the columns and tell what the
   Bulk API cannot run. Salesforce remains the judge of whether a query is right.
 - `SoqlEditor.tsx` puts CodeMirror in a shadow root, where its run-time styles are allowed by

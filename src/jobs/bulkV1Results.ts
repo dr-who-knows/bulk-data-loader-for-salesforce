@@ -21,7 +21,7 @@ async function* rowsOf(response: Response): AsyncGenerator<string[]> {
     yield* readRows(response.body!, ",");
   } catch (error) {
     if (error instanceof CsvError) throw error;
-    throw new Error("The download was interrupted. Save the file again.");
+    throw new Error("The download was interrupted. Try again.");
   }
 }
 

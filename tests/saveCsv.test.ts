@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { writeCsvParts } from "../src/ui/saveCsv";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { downloadCsv, writeCsvParts } from "../src/ui/saveCsv";
 
 /** A response whose body arrives in the given pieces. */
 const part = (...pieces: string[]) =>
@@ -54,5 +54,37 @@ describe("writeCsvParts", () => {
     }
     await expect(writeCsvParts(out, failing())).rejects.toThrow("expired");
     expect(abort).toHaveBeenCalled();
+  });
+});
+
+describe("downloadCsv", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function page() {
+    const link = { href: "", download: "", click: vi.fn() };
+    vi.stubGlobal("document", { createElement: () => link });
+    const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:file");
+    return { link, file: () => url.mock.calls[0]![0] as Blob };
+  }
+
+  it("downloads the parts as one file under the given name", async () => {
+    const { link, file } = page();
+    await downloadCsv("a.csv", inTurn(part("h\n1\n"), part("h\n2\n")));
+    expect(link).toMatchObject({ href: "blob:file", download: "a.csv" });
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(await file().text()).toBe("h\n1\n2\n");
+  });
+
+  it("downloads nothing if a part fails", async () => {
+    const { link } = page();
+    async function* failing() {
+      yield part("h\n1\n");
+      throw new Error("expired");
+    }
+    await expect(downloadCsv("a.csv", failing())).rejects.toThrow("expired");
+    expect(link.click).not.toHaveBeenCalled();
   });
 });

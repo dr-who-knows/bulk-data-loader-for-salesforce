@@ -7,12 +7,13 @@ login you already have in your browser.
   Columns are matched to fields, and failed rows are summed up by reason.
 - **Export:** SOQL with highlighting and suggestions, a preview with Cmd/Ctrl+Enter, and a CSV
   file written through the Bulk API or the Query API.
-- **Jobs:** follow, abort and download the results of Bulk API 2.0 jobs. Bulk API 1.0 jobs are
-  listed too.
+- **Jobs:** follow, abort and download the results of Bulk API 2.0 and 1.0 jobs, whichever tool
+  started them.
 - **Settings:** four colour palettes, text size, how subquery results become rows, which columns
   the job list shows, and whether running jobs update by themselves.
 
-**Status:** early development, not in the Chrome Web Store yet.
+**Status:** early development, not in the Chrome Web Store yet. Bulk API 1.0 support is new and
+has not been checked against a real org.
 
 ## Build and install
 
@@ -26,6 +27,12 @@ npm run build
 In Chrome, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
 and pick `.output/chrome-mv3`. Then open a Salesforce page and click the Pelican toolbar icon.
 
+## Documentation
+
+- [User guide](docs/user-guide.md): every screen, what it does and what can go wrong
+- [Architecture](docs/architecture.md): how the code is put together and why
+- [Development](docs/development.md): building, testing and releasing
+
 ## Permissions
 
 | Permission | Why |
@@ -34,14 +41,6 @@ and pick `.output/chrome-mv3`. Then open a Salesforce page and click the Pelican
 | `activeTab` | See which org you are on when you click the icon |
 
 The session is never stored, and data moves only between your browser and your Salesforce org.
-
-## Development
-
-```sh
-npm run dev        # reloads on change
-npm test
-npm run typecheck
-```
 
 ## Credits
 

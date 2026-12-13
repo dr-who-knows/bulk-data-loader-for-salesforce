@@ -57,6 +57,9 @@ async function readOutcomes(api: BulkV1Api, jobId: string, batch: BulkV1Batch): 
   }));
 }
 
+/** The files a load can be saved as. "uploaded" and "results" are the two left unjoined. */
+export type LoadFile = ResultKind | "uploaded" | "results";
+
 interface Layout {
   header: (uploaded: string[]) => string[];
   /** The line for an uploaded row, if it belongs in this file. */
@@ -65,7 +68,7 @@ interface Layout {
 
 const succeeded = (outcome?: Outcome) => outcome?.success === "true";
 
-const LAYOUTS: Record<ResultKind, Layout> = {
+const LAYOUTS: Record<LoadFile, Layout> = {
   successfulResults: {
     header: (uploaded) => ["sf__Id", "sf__Created", ...uploaded],
     line: (row, o) => (succeeded(o) ? [o!.id, o!.created, ...row] : undefined),
@@ -78,13 +81,19 @@ const LAYOUTS: Record<ResultKind, Layout> = {
     header: (uploaded) => uploaded,
     line: (row, o) => (o ? undefined : row),
   },
+  uploaded: { header: (uploaded) => uploaded, line: (row) => row },
+  // A blank line for a row without a result keeps line n about line n of "uploaded".
+  results: {
+    header: () => RESULT_COLUMNS,
+    line: (_row, o) => (o ? [o.id, o.success, o.created, o.error] : ["", "", "", ""]),
+  },
 };
 
 /** One file of a load, one piece per batch. */
 export async function* bulkV1LoadFile(
   api: BulkV1Api,
   jobId: string,
-  file: ResultKind,
+  file: LoadFile,
 ): AsyncGenerator<Response> {
   const layout = LAYOUTS[file];
   let first: string | undefined;

@@ -68,6 +68,7 @@ describe("preferences", () => {
         childRows: "row-per-parent",
         jobColumns: ["status"],
         jobUpdates: "30s",
+        joinResults: false,
       },
       { setItem: (_, value) => (saved = value) },
     );
@@ -77,6 +78,7 @@ describe("preferences", () => {
       childRows: "row-per-parent",
       jobColumns: ["status"],
       jobUpdates: "30s",
+      joinResults: false,
     });
   });
 

@@ -109,6 +109,18 @@ export function SettingsPage({ preferences, onChange }: Props) {
           ))}
         </fieldset>
         <fieldset>
+          <legend>Bulk API 1.0 load results</legend>
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={preferences.joinResults}
+              onChange={(e) => onChange({ ...preferences, joinResults: e.target.checked })}
+            />
+            Join results with uploaded rows
+            <span className="muted">Otherwise they download as two files, as Salesforce keeps them.</span>
+          </label>
+        </fieldset>
+        <fieldset>
           <legend>Update running jobs</legend>
           {(Object.keys(JOB_UPDATES) as JobUpdates[]).map((value) => (
             <label key={value} className="choice">

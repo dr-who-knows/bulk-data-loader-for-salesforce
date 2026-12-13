@@ -58,10 +58,12 @@ interface Props {
   columns: JobColumn[];
   /** How often running jobs are asked about; 0 leaves it to Refresh. */
   updateSeconds: number;
+  /** Whether 1.0 results are saved joined with the uploaded rows. */
+  joinResults: boolean;
 }
 
 export function JobsPage(props: Props) {
-  const { connection, apiPath, userId, active, columns, updateSeconds } = props;
+  const { connection, apiPath, userId, active, columns, updateSeconds, joinResults } = props;
   const history = useMemo(() => jobHistory(connection, apiPath), [connection, apiPath]);
   /** Every job, as last listed. */
   const [all, setAll] = useState<HistoryJob[]>();
@@ -219,7 +221,11 @@ export function JobsPage(props: Props) {
         save: () => saveLoad(job, history.loadResults(job, "unprocessedrecords"), "unprocessed"),
       });
     }
-    return files;
+    if (joinResults || bulkVersion(job) !== "1.0" || !files.length) return files;
+    return (["uploaded", "results"] as const).map((file) => ({
+      label: file === "uploaded" ? "Uploaded rows" : "Results",
+      save: () => saveLoad(job, history.separateFile(job, file), file),
+    }));
   }
 
   function actions(job: HistoryJob) {

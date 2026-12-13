@@ -134,6 +134,7 @@ function OrgPage({ connection, preferences, onPreferences }: OrgPageProps) {
                 active={page === "jobs"}
                 columns={preferences.jobColumns}
                 updateSeconds={JOB_UPDATES[preferences.jobUpdates].seconds}
+                joinResults={preferences.joinResults}
               />
             </section>
             <section hidden={page !== "settings"}>

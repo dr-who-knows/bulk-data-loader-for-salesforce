@@ -113,6 +113,10 @@ export function jobHistory(connection: Connection, apiPath: string) {
 
     loadResults: (job: HistoryJob, kind: ResultKind) => apiFor(job).loadResults(job, kind),
 
+    /** Only for a load whose version keeps the two apart: Bulk API 1.0. */
+    separateFile: (job: HistoryJob, file: "uploaded" | "results") =>
+      apiFor(job).separateFile!(job, file),
+
     exportResults: (job: HistoryJob, onRecords: (count: number) => void) =>
       apiFor(job).exportResults(job, onRecords),
   };

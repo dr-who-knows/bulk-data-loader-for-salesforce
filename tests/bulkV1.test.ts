@@ -143,6 +143,14 @@ describe("load results", () => {
     expect(await saved(bulkV1LoadFile(api, "J", kind))).toBe(expected);
   });
 
+  it.each([
+    ["uploaded", 'Name,Note\nAnn,"a, b"\nBo,"two\nlines"\nCy,\n'],
+    ["results", 'Id,Success,Created,Error\n001A,true,true,\n,false,false,BAD:no --\n,,,\n'],
+  ] as const)("can leave them unjoined, still line for line: %s", async (file, expected) => {
+    serve(routes);
+    expect(await saved(bulkV1LoadFile(api, "J", file))).toBe(expected);
+  });
+
   it("leaves unprocessed what a failed batch did not reach", async () => {
     serve({
       [`${base}/batch`]: batches(["B1", "Failed", 1]),

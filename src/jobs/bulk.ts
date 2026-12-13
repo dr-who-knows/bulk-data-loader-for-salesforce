@@ -26,6 +26,8 @@ export interface BulkApi {
   abortJob: (job: HistoryJob) => Promise<unknown>;
   /** One result file of a load, as pieces of CSV. */
   loadResults: (job: HistoryJob, kind: ResultKind) => AsyncIterable<Response>;
+  /** A load's uploaded rows or their results, where Salesforce keeps the two apart. */
+  separateFile?: (job: HistoryJob, file: "uploaded" | "results") => AsyncIterable<Response>;
   /** The records of an export, as pieces of CSV. */
   exportResults: (job: HistoryJob, onRecords: (count: number) => void) => AsyncIterable<Response>;
 }
@@ -78,6 +80,7 @@ function bulkV1(connection: Connection): BulkApi {
     },
     abortJob: (job) => api(job).abortJob(job.id, job.contentType),
     loadResults: (job, kind) => bulkV1LoadFile(api(job), job.id, kind),
+    separateFile: (job, file) => bulkV1LoadFile(api(job), job.id, file),
     exportResults: (job, onRecords) => bulkV1ExportResults(api(job), job.id, onRecords),
   };
 }

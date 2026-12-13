@@ -1,3 +1,5 @@
+import { xmlFields } from "./xml";
+
 export interface Connection {
   host: string;
   getSessionId: () => Promise<string | null>;
@@ -25,6 +27,8 @@ const REJECTED_SESSION =
 const HINTS: Record<string, string> = {
   API_CURRENTLY_DISABLED: "Ask your admin for the 'API Enabled' permission.",
   API_DISABLED_FOR_ORG: "This org has no API access. Ask your admin.",
+  // Bulk API 1.0 reports a rejected session this way, not as a 401.
+  InvalidSessionId: "Log in to Salesforce, then try again.",
 };
 
 export async function request(
@@ -54,7 +58,9 @@ export async function request(
  */
 async function send(url: string, init: RequestInit, sessionId: string): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${sessionId}`);
+  // Bulk API 1.0 takes the session in a header of its own.
+  if (url.includes("/services/async/")) headers.set("X-SFDC-Session", sessionId);
+  else headers.set("Authorization", `Bearer ${sessionId}`);
   const delays = (init.method ?? "GET") === "GET" ? RETRY_DELAYS_MS : [];
 
   for (let attempt = 0; ; attempt++) {
@@ -74,14 +80,26 @@ async function send(url: string, init: RequestInit, sessionId: string): Promise<
   }
 }
 
-/** Salesforce REST errors are a JSON list of {errorCode, message}. */
+/** REST errors are a JSON list of {errorCode, message}; Bulk API 1.0 names one exception. */
 async function errorMessage(response: Response): Promise<string> {
   const body = await response.text();
+  const known = readError(body);
+  if (!known) return `HTTP ${response.status}: ${body || response.statusText}`;
+  const [code, message] = known;
+  return [`${code}: ${message}`, HINTS[code]].filter(Boolean).join(" ");
+}
+
+function readError(body: string): [code: string, message: string] | undefined {
   try {
-    const [{ errorCode, message }] = JSON.parse(body);
-    if (errorCode) return [`${errorCode}: ${message}`, HINTS[errorCode]].filter(Boolean).join(" ");
+    const parsed = JSON.parse(body);
+    const { errorCode, message, exceptionCode, exceptionMessage } = Array.isArray(parsed)
+      ? parsed[0]
+      : parsed;
+    if (errorCode) return [errorCode, message];
+    if (exceptionCode) return [exceptionCode, exceptionMessage];
   } catch {
-    // Not the usual error shape: fall through to the raw body.
+    // Not JSON: a 1.0 error may be XML.
+    const { exceptionCode, exceptionMessage = "" } = xmlFields(body);
+    if (exceptionCode) return [exceptionCode, exceptionMessage];
   }
-  return `HTTP ${response.status}: ${body || response.statusText}`;
 }

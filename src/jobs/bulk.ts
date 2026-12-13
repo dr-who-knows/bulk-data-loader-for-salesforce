@@ -1,7 +1,9 @@
 import { resultPages } from "../export/run";
+import { bulkV1Api, type BulkV1Job } from "../salesforce/bulkV1";
 import type { Connection } from "../salesforce/http";
 import { ingestApi, type ResultKind } from "../salesforce/ingest";
 import type { JobInfo } from "../salesforce/list";
+import type { JobState } from "../salesforce/poll";
 import { queryApi } from "../salesforce/query";
 import type { HistoryJob } from "./history";
 
@@ -21,11 +23,9 @@ export const bulkVersion = (job: HistoryJob) => BULK_VERSIONS[job.jobType]!;
  * What the app cannot do with a version yet is left out.
  */
 export interface BulkApi {
-  /** A job's state tells when it is finished, so it can be followed until then. */
-  stateShowsFinish: boolean;
   /** The job's current state and record counts. */
   getJob: (job: HistoryJob) => Promise<Partial<JobInfo>>;
-  abortJob?: (job: HistoryJob) => Promise<unknown>;
+  abortJob: (job: HistoryJob) => Promise<unknown>;
   /** One result file of a load, as CSV. */
   loadResults?: (job: HistoryJob, kind: ResultKind) => Promise<Response>;
   /** The records of an export, as pages of CSV. */
@@ -38,7 +38,6 @@ function bulkV2(connection: Connection, apiPath: string): Required<BulkApi> {
   const query = queryApi(connection, apiPath);
   const endpoints = (job: HistoryJob) => (job.kind === "load" ? ingest : query);
   return {
-    stateShowsFinish: true,
     getJob: (job) => endpoints(job).getJob(job.id),
     abortJob: (job) => endpoints(job).abortJob(job.id),
     loadResults: (job, kind) => ingest.getResults(job.id, kind),
@@ -51,14 +50,37 @@ function bulkV2(connection: Connection, apiPath: string): Required<BulkApi> {
 }
 
 /**
- * Bulk API 1.0. Its jobs are only read so far, and through the 2.0 lookup.
- * Its own calls, to /services/async, belong here.
+ * A 1.0 job says Closed once it takes no more data, so whether it is finished
+ * shows in its batches.
  */
-function bulkV1(connection: Connection, apiPath: string): BulkApi {
-  return { stateShowsFinish: false, getJob: bulkV2(connection, apiPath).getJob };
+export function bulkV1State(job: BulkV1Job): JobState {
+  if (job.state === "Open" || job.state === "Failed") return job.state;
+  // After an abort, the batches already running still finish.
+  if (job.numberBatchesQueued + job.numberBatchesInProgress > 0) return "InProgress";
+  if (job.state === "Aborted") return "Aborted";
+  return job.numberBatchesFailed > 0 ? "Failed" : "JobComplete";
+}
+
+/** Bulk API 1.0. Its result files cannot be downloaded yet. */
+function bulkV1(connection: Connection): BulkApi {
+  // Asked with the job's own API version, which is sure to know it.
+  const api = (job: HistoryJob) => bulkV1Api(connection, job.apiVersion.toFixed(1));
+  return {
+    async getJob(job) {
+      const read = await api(job).getJob(job.id);
+      const { contentType, numberRecordsProcessed, numberRecordsFailed } = read;
+      return {
+        state: bulkV1State(read),
+        contentType,
+        numberRecordsProcessed,
+        numberRecordsFailed,
+      };
+    },
+    abortJob: (job) => api(job).abortJob(job.id, job.contentType),
+  };
 }
 
 export const bulkApis = (connection: Connection, apiPath: string): Record<BulkVersion, BulkApi> => ({
-  "1.0": bulkV1(connection, apiPath),
+  "1.0": bulkV1(connection),
   "2.0": bulkV2(connection, apiPath),
 });

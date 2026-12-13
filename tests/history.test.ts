@@ -80,28 +80,29 @@ describe("details", () => {
     expect(calls.filter((c) => c.endsWith("R1"))).toHaveLength(2);
   });
 
-  it("reads a Bulk API 1.0 job once for each list", async () => {
+  it("reads a Bulk API 1.0 job from the 1.0 API, and once when it is finished", async () => {
     const old = { ...load("C2", "Closed"), jobType: "Classic" };
     const calls = serve({
-      [`${base}/ingest/C2`]: { state: "Closed" },
-      [`${base}/ingest`]: { done: true, records: [] },
-      [`${base}/query`]: { done: true, records: [] },
+      "/services/async/66.0/job/C2": {
+        state: "Closed",
+        contentType: "CSV",
+        numberRecordsProcessed: 4,
+      },
     });
-    const reads = () => calls.filter((c) => c.endsWith("C2")).length;
 
-    await history.details(old);
-    await history.details(old);
-    expect(reads()).toBe(1);
-
-    await history.list();
-    await history.details(old);
-    expect(reads()).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      expect(await history.details(old)).toMatchObject({
+        state: "JobComplete",
+        numberRecordsProcessed: 4,
+      });
+    }
+    expect(calls).toHaveLength(1);
   });
 
   it("keeps a job whose counts cannot be read, and asks again", async () => {
     const calls = serve({});
     const missing = load("M1", "JobComplete");
-    expect(await history.details(missing)).toEqual(missing);
+    expect(await history.details(missing)).toEqual({ ...missing, problem: "HTTP 404: []" });
     await history.details(missing);
     expect(calls).toHaveLength(2);
   });

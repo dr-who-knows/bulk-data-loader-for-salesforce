@@ -10,6 +10,8 @@ import { dayKey, type DayRange } from "./days";
 
 export interface HistoryJob extends JobInfo {
   kind: "load" | "export";
+  /** Why the job's state and counts could not be read. */
+  problem?: string;
 }
 
 export interface HistoryFilter {
@@ -69,7 +71,6 @@ export function jobHistory(connection: Connection, apiPath: string) {
   const apiFor = (job: HistoryJob) => apis[bulkVersion(job)];
 
   // A finished job never changes, and names rarely do, so each is read once.
-  // Where the state does not tell whether a job is finished, it is read once for each list.
   const finished = new Map<string, HistoryJob>();
   const names = new Map<string, string>();
 
@@ -81,19 +82,18 @@ export function jobHistory(connection: Connection, apiPath: string) {
       const known = finished.get(job.id);
       if (known) return known;
       try {
-        const api = apiFor(job);
-        const read = { ...job, ...(await api.getJob(job)) };
-        if (!api.stateShowsFinish || isFinished(read)) finished.set(job.id, read);
+        const read = { ...job, ...(await apiFor(job).getJob(job)) };
+        if (isFinished(read)) finished.set(job.id, read);
         return read;
-      } catch {
-        return job; // Shown without counts rather than losing the whole page.
+      } catch (error) {
+        // Shown without counts rather than losing the whole page.
+        return { ...job, problem: (error as Error).message };
       }
     },
 
     /** Every job, newest first, without record counts. */
     async list(): Promise<HistoryJob[]> {
       const [loads, exports] = await Promise.all([ingest.listJobs(), query.listJobs()]);
-      for (const [id, job] of finished) if (!apiFor(job).stateShowsFinish) finished.delete(id);
       // By ID: a 1.0 job may be on both lists, so what it does tells its kind.
       const jobs = new Map<string, HistoryJob>();
       for (const job of [...loads, ...exports]) {
@@ -111,9 +111,9 @@ export function jobHistory(connection: Connection, apiPath: string) {
       return new Map(names);
     },
 
-    // These three are offered only for jobs whose API has them.
-    abort: (job: HistoryJob) => apiFor(job).abortJob!(job),
+    abort: (job: HistoryJob) => apiFor(job).abortJob(job),
 
+    // These two are offered only for jobs whose API has them.
     async *loadResults(job: HistoryJob, kind: ResultKind) {
       yield await apiFor(job).loadResults!(job, kind);
     },

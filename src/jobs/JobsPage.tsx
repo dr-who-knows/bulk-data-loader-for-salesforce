@@ -130,10 +130,7 @@ export function JobsPage(props: Props) {
 
   // If the user asked for it: while a listed job is running, ask about it again, and it only.
   useEffect(() => {
-    // A job whose state does not tell when it is finished could be asked about for good.
-    const unfinished = shown.filter(
-      (job) => !isFinished(job) && history.apiFor(job).stateShowsFinish,
-    );
+    const unfinished = shown.filter((job) => !isFinished(job));
     if (!active || !updateSeconds || !unfinished.length) return;
     const timer = setInterval(async () => {
       if (document.hidden) return;
@@ -228,12 +225,14 @@ export function JobsPage(props: Props) {
   }
 
   function actions(job: HistoryJob) {
+    // Closed is a 1.0 job that could not be read, so there is no telling what it offers.
+    if (job.state === "Closed") return null;
     if (!isFinished(job)) {
-      return history.apiFor(job).abortJob ? (
+      return (
         <button disabled={busy} onClick={() => abort(job)}>
           Abort
         </button>
-      ) : null;
+      );
     }
     const files = downloads(job);
     if (!files.length) return null;
@@ -268,6 +267,7 @@ export function JobsPage(props: Props) {
     );
   }
 
+  const problem = shown.find((job) => job.problem)?.problem;
   const results = saving || message || error || matching?.length === 0 || shown.length > 0;
   /** Nothing to show yet, so the wait is shown where the table will be. */
   const waiting = loading && !results;
@@ -358,6 +358,7 @@ export function JobsPage(props: Props) {
           )}
           {message && <p>{message}</p>}
           {error && <p className="error">{error}</p>}
+          {problem && <p className="error">Some jobs could not be read: {problem}</p>}
           {matching?.length === 0 && (
             <p className="muted">
               No {createdById ? "jobs of yours" : "jobs"}

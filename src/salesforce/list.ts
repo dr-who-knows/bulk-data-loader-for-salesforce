@@ -12,6 +12,8 @@ export interface JobInfo {
   createdDate: string;
   createdById: string;
   apiVersion: number;
+  /** The format of the job's files, "CSV" for every 2.0 job. */
+  contentType?: string;
   numberRecordsProcessed?: number;
   numberRecordsFailed?: number;
 }

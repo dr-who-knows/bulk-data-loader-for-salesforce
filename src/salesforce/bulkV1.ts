@@ -1,5 +1,5 @@
 /*
- * Bulk API 1.0 endpoints, under /services/async.
+ * Bulk API 1.0 endpoints, under /services/async. A job's data is in batches.
  * Salesforce answers in JSON for a JSON job and in XML for any other.
  */
 import { type Connection, request } from "./http";
@@ -14,6 +14,12 @@ export interface BulkV1Job {
   numberBatchesQueued: number;
   numberBatchesInProgress: number;
   numberBatchesFailed: number;
+}
+
+export interface BulkV1Batch {
+  id: string;
+  state: "Queued" | "InProgress" | "Completed" | "Failed" | "NotProcessed";
+  numberRecordsProcessed: number;
 }
 
 type Fields = Record<string, unknown>;
@@ -33,13 +39,21 @@ function toJob(fields: Fields): BulkV1Job {
   };
 }
 
+const toBatch = (fields: Fields): BulkV1Batch => ({
+  id: String(fields.id),
+  state: fields.state as BulkV1Batch["state"],
+  numberRecordsProcessed: Number(fields.numberRecordsProcessed ?? 0),
+});
+
 /** `version` as in "66.0". */
 export function bulkV1Api(connection: Connection, version: string) {
   const base = `/services/async/${version}/job`;
+  const get = (path: string) => request(connection, `${base}/${path}`);
+  const text = async (path: string) => (await get(path)).text();
 
   return {
     async getJob(jobId: string): Promise<BulkV1Job> {
-      const body = await (await request(connection, `${base}/${jobId}`)).text();
+      const body = await text(jobId);
       return toJob(isJson(body) ? JSON.parse(body) : xmlFields(body));
     },
     /** The request has to be in the job's own format when that is JSON. */
@@ -55,5 +69,25 @@ export function bulkV1Api(connection: Connection, version: string) {
             "<state>Aborted</state></jobInfo>",
       });
     },
+    async listBatches(jobId: string): Promise<BulkV1Batch[]> {
+      const body = await text(`${jobId}/batch`);
+      if (isJson(body)) return JSON.parse(body).batchInfo.map(toBatch);
+      const batches = body.matchAll(/<batchInfo>([\s\S]*?)<\/batchInfo>/g);
+      return [...batches].map(([, batch]) => toBatch(xmlFields(batch!)));
+    },
+    /** What was uploaded in a batch, left unread. */
+    batchRequest: (jobId: string, batchId: string) => get(`${jobId}/batch/${batchId}/request`),
+    /** What became of each row of a load batch, in the order uploaded. Left unread. */
+    batchResult: (jobId: string, batchId: string) => get(`${jobId}/batch/${batchId}/result`),
+    /** A query batch has its records in one or more result files. */
+    async resultIds(jobId: string, batchId: string): Promise<string[]> {
+      const body = await text(`${jobId}/batch/${batchId}/result`);
+      if (isJson(body)) return JSON.parse(body);
+      return [...body.matchAll(/<result>([^<]*)<\/result>/g)].map(([, id]) => id!);
+    },
+    queryResult: (jobId: string, batchId: string, resultId: string) =>
+      get(`${jobId}/batch/${batchId}/result/${resultId}`),
   };
 }
+
+export type BulkV1Api = ReturnType<typeof bulkV1Api>;

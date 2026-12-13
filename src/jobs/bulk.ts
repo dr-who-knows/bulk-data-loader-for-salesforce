@@ -5,6 +5,7 @@ import { ingestApi, type ResultKind } from "../salesforce/ingest";
 import type { JobInfo } from "../salesforce/list";
 import type { JobState } from "../salesforce/poll";
 import { queryApi } from "../salesforce/query";
+import { bulkV1ExportResults, bulkV1LoadFile } from "./bulkV1Results";
 import type { HistoryJob } from "./history";
 
 export type BulkVersion = "1.0" | "2.0";
@@ -18,29 +19,28 @@ export const BULK_VERSIONS: Record<string, BulkVersion> = {
 
 export const bulkVersion = (job: HistoryJob) => BULK_VERSIONS[job.jobType]!;
 
-/**
- * What the app does with a listed job. Both Bulk APIs fit it, so only the calls behind it differ.
- * What the app cannot do with a version yet is left out.
- */
+/** What the app does with a listed job. Both Bulk APIs fit it, so only the calls behind it differ. */
 export interface BulkApi {
   /** The job's current state and record counts. */
   getJob: (job: HistoryJob) => Promise<Partial<JobInfo>>;
   abortJob: (job: HistoryJob) => Promise<unknown>;
-  /** One result file of a load, as CSV. */
-  loadResults?: (job: HistoryJob, kind: ResultKind) => Promise<Response>;
-  /** The records of an export, as pages of CSV. */
-  exportResults?: (job: HistoryJob, onRecords: (count: number) => void) => AsyncIterable<Response>;
+  /** One result file of a load, as pieces of CSV. */
+  loadResults: (job: HistoryJob, kind: ResultKind) => AsyncIterable<Response>;
+  /** The records of an export, as pieces of CSV. */
+  exportResults: (job: HistoryJob, onRecords: (count: number) => void) => AsyncIterable<Response>;
 }
 
 /** Bulk API 2.0, where loads and exports have their own endpoints. */
-function bulkV2(connection: Connection, apiPath: string): Required<BulkApi> {
+function bulkV2(connection: Connection, apiPath: string): BulkApi {
   const ingest = ingestApi(connection, apiPath);
   const query = queryApi(connection, apiPath);
   const endpoints = (job: HistoryJob) => (job.kind === "load" ? ingest : query);
   return {
     getJob: (job) => endpoints(job).getJob(job.id),
     abortJob: (job) => endpoints(job).abortJob(job.id),
-    loadResults: (job, kind) => ingest.getResults(job.id, kind),
+    async *loadResults(job, kind) {
+      yield await ingest.getResults(job.id, kind);
+    },
     exportResults(job, onRecords) {
       // Salesforce only serves them to the API version that ran the query.
       const own = queryApi(connection, `/services/data/v${job.apiVersion.toFixed(1)}`);
@@ -61,7 +61,7 @@ export function bulkV1State(job: BulkV1Job): JobState {
   return job.numberBatchesFailed > 0 ? "Failed" : "JobComplete";
 }
 
-/** Bulk API 1.0. Its result files cannot be downloaded yet. */
+/** Bulk API 1.0, where a job's data is in batches. */
 function bulkV1(connection: Connection): BulkApi {
   // Asked with the job's own API version, which is sure to know it.
   const api = (job: HistoryJob) => bulkV1Api(connection, job.apiVersion.toFixed(1));
@@ -77,6 +77,8 @@ function bulkV1(connection: Connection): BulkApi {
       };
     },
     abortJob: (job) => api(job).abortJob(job.id, job.contentType),
+    loadResults: (job, kind) => bulkV1LoadFile(api(job), job.id, kind),
+    exportResults: (job, onRecords) => bulkV1ExportResults(api(job), job.id, onRecords),
   };
 }
 

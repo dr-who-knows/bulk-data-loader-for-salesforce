@@ -75,8 +75,6 @@ export function jobHistory(connection: Connection, apiPath: string) {
   const names = new Map<string, string>();
 
   return {
-    apiFor,
-
     /** The job with its current state and record counts. */
     async details(job: HistoryJob): Promise<HistoryJob> {
       const known = finished.get(job.id);
@@ -113,12 +111,9 @@ export function jobHistory(connection: Connection, apiPath: string) {
 
     abort: (job: HistoryJob) => apiFor(job).abortJob(job),
 
-    // These two are offered only for jobs whose API has them.
-    async *loadResults(job: HistoryJob, kind: ResultKind) {
-      yield await apiFor(job).loadResults!(job, kind);
-    },
+    loadResults: (job: HistoryJob, kind: ResultKind) => apiFor(job).loadResults(job, kind),
 
     exportResults: (job: HistoryJob, onRecords: (count: number) => void) =>
-      apiFor(job).exportResults!(job, onRecords),
+      apiFor(job).exportResults(job, onRecords),
   };
 }

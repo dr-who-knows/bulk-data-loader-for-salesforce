@@ -172,10 +172,10 @@ export function JobsPage(props: Props) {
     });
   }
 
-  function saveLoad(job: HistoryJob, result: ResultKind, suffix: string) {
+  function saveLoad(job: HistoryJob, parts: AsyncIterable<Response>, suffix: string) {
     act(async () => {
       const name = `${job.object}-${job.operation}-${suffix}.csv`;
-      const file = await saveCsvAs(name, history.loadResults(job, result), () => setSaving(true));
+      const file = await saveCsvAs(name, parts, () => setSaving(true));
       if (file) setMessage(`Saved ${file}`);
     });
   }
@@ -193,32 +193,30 @@ export function JobsPage(props: Props) {
 
   /** The result files a finished job offers. */
   function downloads(job: HistoryJob) {
-    const api = history.apiFor(job);
     if (job.kind === "export") {
-      return api.exportResults && job.state === "JobComplete"
+      return job.state === "JobComplete"
         ? [{ label: "Records", save: () => saveExport(job) }]
         : [];
     }
-    if (!api.loadResults) return [];
     const failed = job.numberRecordsFailed ?? 0;
     const succeeded = (job.numberRecordsProcessed ?? 0) - failed;
     const files = [];
     if (failed > 0) {
       files.push({
         label: plural(failed, "failed row"),
-        save: () => saveLoad(job, "failedResults", "failed"),
+        save: () => saveLoad(job, history.loadResults(job, "failedResults"), "failed"),
       });
     }
     if (succeeded > 0) {
       files.push({
         label: plural(succeeded, "successful row"),
-        save: () => saveLoad(job, "successfulResults", "successful"),
+        save: () => saveLoad(job, history.loadResults(job, "successfulResults"), "successful"),
       });
     }
     if (job.state !== "JobComplete") {
       files.push({
         label: "Unprocessed rows",
-        save: () => saveLoad(job, "unprocessedrecords", "unprocessed"),
+        save: () => saveLoad(job, history.loadResults(job, "unprocessedrecords"), "unprocessed"),
       });
     }
     return files;
@@ -232,6 +230,14 @@ export function JobsPage(props: Props) {
         <button disabled={busy} onClick={() => abort(job)}>
           Abort
         </button>
+      );
+    }
+    // Only 1.0 has other formats, and only CSV files can be saved as one table.
+    if (job.contentType && job.contentType !== "CSV") {
+      return (
+        <span className="muted" title="Only the results of CSV jobs can be downloaded">
+          {job.contentType} job
+        </span>
       );
     }
     const files = downloads(job);

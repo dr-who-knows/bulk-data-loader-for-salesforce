@@ -44,4 +44,7 @@ check the affected part on a real org:
 
 ## Releasing
 
-See the Chrome Web Store list in [TODO.md](../TODO.md).
+1. Raise `version` in `package.json`, commit, and tag it: `git tag v0.1.0 && git push --tags`.
+   The Release workflow tests, builds the ZIP and attaches it to a GitHub release.
+2. Upload that ZIP in the Chrome Web Store dashboard. The listing text and the answers to its
+   privacy questions are in [store-listing.md](store-listing.md).

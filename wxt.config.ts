@@ -14,7 +14,8 @@ export default defineConfig({
   manifest: ({ mode }) => ({
     name: "Pelican Data Loader for Salesforce",
     short_name: "Pelican",
-    description: "Load CSV data into Salesforce with Bulk API 2.0, using your browser login.",
+    description:
+      "Load, delete and export Salesforce data from CSV files with Bulk API 2.0, using your browser login.",
     permissions: ["cookies", "activeTab"],
     host_permissions: ["https://*.salesforce.com/*"],
     incognito: "split",

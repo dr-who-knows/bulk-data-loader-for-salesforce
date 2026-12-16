@@ -1,24 +1,22 @@
 # To do
 
-## Check Bulk API 1.0 on a real org
+## Go public
 
-Counts, abort and downloads are built from the 1.0 documentation and tested only against made-up
-responses.
-
-- [ ] Counts and statuses show, so the browser session is accepted by `/services/async`.
-- [ ] A Closed job turns Done only once all its batches are.
-- [ ] Abort an open job and a running one.
-- [ ] Joined files pair every row with its own result, for a job of several batches.
-- [ ] Separate files line up.
-- [ ] An export has every record and no count warning, also with no records and with PK chunking.
+- [ ] Create the GitHub repository, push, and add `repository`, `homepage` and `bugs` to
+      `package.json`. Link the repository from the store listing and `PRIVACY.md`.
+- [ ] Decide on the commit email: history shows the author's address once public.
+- [ ] Decide whether `docs/ui-mockup.html` (an early sketch) stays.
 
 ## Chrome Web Store release
 
-- [ ] Privacy policy (`PRIVACY.md`), linked from the listing.
-- [ ] Permission justifications.
-- [ ] Store listing. "for Salesforce" is only a descriptor, so show it smaller than the name in
-      graphics ([trademark rules](https://www.salesforce.com/company/legal/tmcusageguidelines/)).
-- [ ] Build the store ZIP with `npm run zip`.
+Text is ready in [docs/store-listing.md](docs/store-listing.md).
+
+- [x] Screenshots, in `docs/store-screenshots/`.
+- [x] The small promo tile, `docs/store-screenshots/promo-tile.png`.
+- [x] Developer account.
+- [ ] Tag `v0.1.0`, take the ZIP from the release, upload and submit.
+- [ ] Add the GitHub link once the repository is ready: homepage and support URLs in the listing,
+      and the privacy policy URL (`PRIVACY.md` on GitHub).
 
 ## Later
 

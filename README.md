@@ -12,8 +12,8 @@ login you already have in your browser.
 - **Settings:** four colour palettes, text size, how subquery results become rows, which columns
   the job list shows, and whether running jobs update by themselves.
 
-**Status:** early development, not in the Chrome Web Store yet. Bulk API 1.0 support is new and
-has not been checked against a real org.
+**Status:** version 0.1, being prepared for the Chrome Web Store. Until it is listed, build it
+yourself as below.
 
 ## Build and install
 
@@ -41,6 +41,7 @@ and pick `.output/chrome-mv3`. Then open a Salesforce page and click the Pelican
 | `activeTab` | See which org you are on when you click the icon |
 
 The session is never stored, and data moves only between your browser and your Salesforce org.
+See the [privacy policy](PRIVACY.md).
 
 ## Credits
 

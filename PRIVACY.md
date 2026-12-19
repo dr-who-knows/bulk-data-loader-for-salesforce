@@ -31,6 +31,6 @@ account, and its author collects nothing.
 ## Changes and contact
 
 Changes to this policy are made in this file, and its history is public. For questions, open an
-issue in the project's GitHub repository.
+issue in the [project's GitHub repository](https://github.com/dr-who-knows/bulk-data-loader-for-salesforce/issues).
 
 Last updated: 2026-12-16

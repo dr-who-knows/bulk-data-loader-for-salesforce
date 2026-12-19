@@ -3,6 +3,8 @@
 An open-source Chrome extension that loads, deletes and exports Salesforce data, using the
 login you already have in your browser.
 
+![Matching the columns of a CSV file to Contact fields](docs/store-screenshots/1-load-mapping.png)
+
 - **Load:** insert, update, upsert, delete and hard delete from a CSV file with Bulk API 2.0.
   Columns are matched to fields, and failed rows are summed up by reason.
 - **Export:** SOQL with highlighting and suggestions, a preview with Cmd/Ctrl+Enter, and a CSV

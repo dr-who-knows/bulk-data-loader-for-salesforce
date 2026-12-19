@@ -58,6 +58,8 @@ up first.
 Columns are matched to fields by API name, then by label. A column with no match is **not
 sent**; where there is a likely field, a **Use …** link offers it. Empty a box to skip a column.
 
+![Columns of a CSV file matched to Contact fields, one column not sent](store-screenshots/1-load-mapping.png)
+
 - **Lookups:** type `Relationship.Field` to find the parent by one of its fields, for example
   `Account.External_Id__c`. If the lookup can point to several objects, add the type:
   `Lead:Who.Email`.
@@ -72,11 +74,15 @@ of the chosen object, and nothing is sent until all of them have one.
 The bar at the bottom says what will happen, or what is still missing. For a delete, and for any
 load into production, type the object's API name to confirm.
 
+![A hard delete waiting for the object's name to be typed](store-screenshots/5-hard-delete.png)
+
 A large file is sent as several jobs of about 100 MB each, one after another. **Keep the tab
 open until all rows are sent.** If a job does not complete, the load stops there and the page
 says which rows were not sent. Nothing is ever sent twice.
 
 ### 5. Read the result
+
+![The result of a load: counts, downloads and failures grouped by reason](store-screenshots/2-load-result.png)
 
 - Counts of succeeded and failed rows
 - Downloads of **failed**, **successful** and **unprocessed** rows. Successful and failed files
@@ -96,6 +102,8 @@ fields, or a subquery. Drag the handle under the editor to make it taller.
 
 **Cmd/Ctrl+Enter** or **Preview** shows up to the first 2,000 rows and how many records match.
 It uses the Query API and one API call.
+
+![A SOQL query and the preview of its first rows](store-screenshots/3-export-preview.png)
 
 ### Export to CSV
 
@@ -125,6 +133,8 @@ the file before relying on it.
 
 The org's Bulk API jobs of the last 7 days, newest first, from any tool: Pelican, Data Loader,
 integrations and so on. Salesforce deletes jobs and their results after that.
+
+![The Jobs table with the Download menu of a load open](store-screenshots/4-jobs.png)
 
 - Filter by **All / Loads / Exports**, by the day or days they started, and by **Only mine**.
 - 25 jobs are shown at a time; **Show more** adds more.

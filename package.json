@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dr-who-knows/bulk-data-loader-for-salesforce.git"
+  },
+  "homepage": "https://github.com/dr-who-knows/bulk-data-loader-for-salesforce",
+  "bugs": "https://github.com/dr-who-knows/bulk-data-loader-for-salesforce/issues",
   "type": "module",
   "scripts": {
     "dev": "wxt",

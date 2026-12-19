@@ -18,7 +18,7 @@ src/
   settings/       preferences and palettes; the Settings screen
   ui/             shared pieces: picker, spinner, saving CSV
 tests/            unit tests of the logic
-docs/             these pages; ui-mockup.html is an early design sketch
+docs/             these pages, and the store screenshots
 ```
 
 Logic lives in plain `.ts` modules that take what they need as arguments, so it is tested without

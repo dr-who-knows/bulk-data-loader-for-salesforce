@@ -2,21 +2,21 @@
 
 ## Go public
 
-- [ ] Create the GitHub repository, push, and add `repository`, `homepage` and `bugs` to
-      `package.json`. Link the repository from the store listing and `PRIVACY.md`.
-- [ ] Decide on the commit email: history shows the author's address once public.
-- [ ] Decide whether `docs/ui-mockup.html` (an early sketch) stays.
+- [x] Create the GitHub repository and push.
+- [x] Add `repository`, `homepage` and `bugs` to `package.json`, and link the repository from
+      `PRIVACY.md`.
+- [x] Commit email: kept.
+- [x] Remove `docs/ui-mockup.html`.
 
 ## Chrome Web Store release
 
-Text is ready in [docs/store-listing.md](docs/store-listing.md).
+The listing text is kept locally in `docs/store-listing.md`, which is not in the repository.
 
 - [x] Screenshots, in `docs/store-screenshots/`.
 - [x] The small promo tile, `docs/store-screenshots/promo-tile.png`.
 - [x] Developer account.
 - [ ] Tag `v0.1.0`, take the ZIP from the release, upload and submit.
-- [ ] Add the GitHub link once the repository is ready: homepage and support URLs in the listing,
-      and the privacy policy URL (`PRIVACY.md` on GitHub).
+- [x] GitHub links in the listing: homepage, support and privacy policy URLs.
 
 ## Later
 

@@ -14,12 +14,14 @@ login you already have in your browser.
 - **Settings:** four colour palettes, text size, how subquery results become rows, which columns
   the job list shows, and whether running jobs update by themselves.
 
-**Status:** version 0.1, being prepared for the Chrome Web Store. Until it is listed, build it
-yourself as below.
+## Install
 
-## Build and install
+[Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/pelican-data-loader-for-s/jcbgibpflhkbfemfdckbkoamfngkickc),
+then open a Salesforce page and click the Pelican toolbar icon. Needs Chrome 133 or later.
 
-Needs Node.js 24 and Chrome 133 or later.
+### Build from source
+
+Needs Node.js 24.
 
 ```sh
 npm install
@@ -44,6 +46,10 @@ and pick `.output/chrome-mv3`. Then open a Salesforce page and click the Pelican
 
 The session is never stored, and data moves only between your browser and your Salesforce org.
 See the [privacy policy](PRIVACY.md).
+
+## License
+
+[MIT](LICENSE).
 
 ## Credits
 
